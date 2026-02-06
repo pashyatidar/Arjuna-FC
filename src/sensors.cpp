@@ -36,9 +36,9 @@ bool sensors_init() {
     Wire.setClock(I2C0_FREQ_HZ); 
 
     if (lsm.begin()) {
-        lsm.setupAccel(lsm.LSM9DS1_ACCELRANGE_16G);
-        lsm.setupGyro(lsm.LSM9DS1_GYROSCALE_2000DPS);
-        lsm.setupMag(lsm.LSM9DS1_MAGGAIN_16GAUSS);
+        lsm.setupAccel(Adafruit_LSM9DS1::LSM9DS1_ACCELRANGE_16G);
+        lsm.setupGyro(Adafruit_LSM9DS1::LSM9DS1_GYROSCALE_2000DPS);
+        lsm.setupMag(Adafruit_LSM9DS1::LSM9DS1_MAGGAIN_16GAUSS);
         lsm_ready = true;
         DEBUG_PRINTLN("  - IMU: OK");
     } else {
@@ -83,7 +83,7 @@ bool sensors_init() {
 }
 
 // =========================================================
-// FAST READ: IMU (OPTIMIZED RAW I2C)
+// FAST READ: IMU (OPTIMIZED)
 // =========================================================
 void read_imu_fast(int16_t* ax, int16_t* ay, int16_t* az, 
                    int16_t* gx, int16_t* gy, int16_t* gz) {
@@ -92,24 +92,32 @@ void read_imu_fast(int16_t* ax, int16_t* ay, int16_t* az,
     }
 
     // 1. Read ACCEL (Start at OUT_X_L_XL = 0x28)
-    // We read 6 bytes: X_L, X_H, Y_L, Y_H, Z_L, Z_H
     Wire.beginTransmission(LSM9DS1_XG_MEMS_ADDRESS);
     Wire.write(0x28); 
     Wire.endTransmission(false); // Restart
-    if (Wire.requestFrom(LSM9DS1_XG_MEMS_ADDRESS, 6) == 6) {
-        *ax = (int16_t)(Wire.read() | (Wire.read() << 8));
-        *ay = (int16_t)(Wire.read() | (Wire.read() << 8));
-        *az = (int16_t)(Wire.read() | (Wire.read() << 8));
+    if (Wire.requestFrom((uint8_t)LSM9DS1_XG_MEMS_ADDRESS, (uint8_t)6) == 6) {
+        // FIX: Explicitly read Low then High to enforce order
+        uint8_t xlo = Wire.read(); uint8_t xhi = Wire.read();
+        uint8_t ylo = Wire.read(); uint8_t yhi = Wire.read();
+        uint8_t zlo = Wire.read(); uint8_t zhi = Wire.read();
+        
+        *ax = (int16_t)(xlo | (xhi << 8));
+        *ay = (int16_t)(ylo | (yhi << 8));
+        *az = (int16_t)(zlo | (zhi << 8));
     }
 
     // 2. Read GYRO (Start at OUT_X_L_G = 0x18)
     Wire.beginTransmission(LSM9DS1_XG_MEMS_ADDRESS);
     Wire.write(0x18); 
-    Wire.endTransmission(false); // Restart
-    if (Wire.requestFrom(LSM9DS1_XG_MEMS_ADDRESS, 6) == 6) {
-        *gx = (int16_t)(Wire.read() | (Wire.read() << 8));
-        *gy = (int16_t)(Wire.read() | (Wire.read() << 8));
-        *gz = (int16_t)(Wire.read() | (Wire.read() << 8));
+    Wire.endTransmission(false); 
+    if (Wire.requestFrom((uint8_t)LSM9DS1_XG_MEMS_ADDRESS, (uint8_t)6) == 6) {
+        uint8_t xlo = Wire.read(); uint8_t xhi = Wire.read();
+        uint8_t ylo = Wire.read(); uint8_t yhi = Wire.read();
+        uint8_t zlo = Wire.read(); uint8_t zhi = Wire.read();
+        
+        *gx = (int16_t)(xlo | (xhi << 8));
+        *gy = (int16_t)(ylo | (yhi << 8));
+        *gz = (int16_t)(zlo | (zhi << 8));
     }
 }
 
@@ -121,17 +129,6 @@ void read_mag(int16_t* mx, int16_t* my, int16_t* mz) {
     *mx = (int16_t)(m.magnetic.x * 100.0f);
     *my = (int16_t)(m.magnetic.y * 100.0f);
     *mz = (int16_t)(m.magnetic.z * 100.0f);
-}
-
-float read_baro_pressure() {
-    if (!dps_ready) return 101325.0f;
-    
-    sensors_event_t temp_event, pressure_event;
-    if (dps.pressureAvailable()) {
-        dps.getEvents(&temp_event, &pressure_event);
-        return pressure_event.pressure * 100.0f; // hPa -> Pa
-    }
-    return 101325.0f;
 }
 
 // =========================================================
@@ -181,5 +178,17 @@ void sensors_set_flight_mode() {
     if (dps_ready) {
         dps.configurePressure(DPS310_64HZ, DPS310_16SAMPLES);
         dps.configureTemperature(DPS310_64HZ, DPS310_16SAMPLES);
+    }
+}
+
+void read_dps368_data(float* pressure_pa, float* temp_celsius) {
+    sensors_event_t temp_event, pressure_event;
+    
+    // Read sensor
+    if (dps.pressureAvailable() && dps.temperatureAvailable()) {
+        dps.getEvents(&temp_event, &pressure_event);
+        
+        *pressure_pa = pressure_event.pressure * 100.0f; // hPa -> Pa
+        *temp_celsius = temp_event.temperature;
     }
 }

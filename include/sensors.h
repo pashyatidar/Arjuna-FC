@@ -21,7 +21,7 @@ void read_imu_fast(int16_t* ax, int16_t* ay, int16_t* az,
 void read_mag(int16_t* mx, int16_t* my, int16_t* mz);
 
 // BAROMETER READ (Returns Pressure in Pascals)
-float read_baro_pressure();
+void read_dps368_data(float* pressure_pa, float* temp_celsius);
 
 // =========================================================
 // POWER MANAGEMENT
