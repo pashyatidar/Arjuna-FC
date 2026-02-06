@@ -86,9 +86,7 @@ void loop() {
 }
 
 void setup() {   
-    dma_adc_init();
-    adc_gpio_init(ADC_DIFFPRESS_PIN);
-    adc_select_input(0); 
+    dma_adc_init(); 
     
     gps_spinlock_id = spin_lock_claim_unused(true);
     gps_spinlock = spin_lock_init(gps_spinlock_id);

@@ -83,7 +83,7 @@ bool sensors_init() {
 }
 
 // =========================================================
-// FAST READ: IMU
+// FAST READ: IMU (OPTIMIZED RAW I2C)
 // =========================================================
 void read_imu_fast(int16_t* ax, int16_t* ay, int16_t* az, 
                    int16_t* gx, int16_t* gy, int16_t* gz) {
@@ -91,23 +91,26 @@ void read_imu_fast(int16_t* ax, int16_t* ay, int16_t* az,
         *ax=0; *ay=0; *az=0; *gx=0; *gy=0; *gz=0; return;
     }
 
-    // Manual Burst Read (Optimized)
-    // For compatibility with Adafruit lib state, we use getEvent here
-    // but in a hyper-optimized version we would use raw I2C burst.
-    sensors_event_t a, m, g, temp;
-    lsm.getEvent(&a, &m, &g, &temp);
+    // 1. Read ACCEL (Start at OUT_X_L_XL = 0x28)
+    // We read 6 bytes: X_L, X_H, Y_L, Y_H, Z_L, Z_H
+    Wire.beginTransmission(LSM9DS1_XG_MEMS_ADDRESS);
+    Wire.write(0x28); 
+    Wire.endTransmission(false); // Restart
+    if (Wire.requestFrom(LSM9DS1_XG_MEMS_ADDRESS, 6) == 6) {
+        *ax = (int16_t)(Wire.read() | (Wire.read() << 8));
+        *ay = (int16_t)(Wire.read() | (Wire.read() << 8));
+        *az = (int16_t)(Wire.read() | (Wire.read() << 8));
+    }
 
-    *ax = (int16_t)(a.acceleration.x * 100.0f);
-    *ay = (int16_t)(a.acceleration.y * 100.0f);
-    *az = (int16_t)(a.acceleration.z * 100.0f);
-
-    float gx_d = (g.gyro.x - gyro_bias_x) * 57.296f; 
-    float gy_d = (g.gyro.y - gyro_bias_y) * 57.296f;
-    float gz_d = (g.gyro.z - gyro_bias_z) * 57.296f;
-
-    *gx = (int16_t)(gx_d * 100.0f);
-    *gy = (int16_t)(gy_d * 100.0f);
-    *gz = (int16_t)(gz_d * 100.0f);
+    // 2. Read GYRO (Start at OUT_X_L_G = 0x18)
+    Wire.beginTransmission(LSM9DS1_XG_MEMS_ADDRESS);
+    Wire.write(0x18); 
+    Wire.endTransmission(false); // Restart
+    if (Wire.requestFrom(LSM9DS1_XG_MEMS_ADDRESS, 6) == 6) {
+        *gx = (int16_t)(Wire.read() | (Wire.read() << 8));
+        *gy = (int16_t)(Wire.read() | (Wire.read() << 8));
+        *gz = (int16_t)(Wire.read() | (Wire.read() << 8));
+    }
 }
 
 void read_mag(int16_t* mx, int16_t* my, int16_t* mz) {
