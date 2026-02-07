@@ -20,7 +20,7 @@ typedef enum {
 // =========================================================
 // UNIFIED ROCKET STATE (150 Hz)
 // =========================================================
-struct RocketState {
+struct __attribute__((packed)) RocketState {
     // --- 1. SYSTEM STATUS ---
     uint32_t timestamp_ms;
     uint8_t  fsm_state;      // 0=Pad, 1=Boost, 2=Coast, etc.
