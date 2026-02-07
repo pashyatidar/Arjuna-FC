@@ -20,31 +20,35 @@ typedef enum {
 // =========================================================
 // UNIFIED ROCKET STATE (150 Hz)
 // =========================================================
-struct __attribute__((packed, aligned(4))) RocketState {
-    // --- METADATA ---
+struct RocketState {
+    // --- 1. SYSTEM STATUS ---
     uint32_t timestamp_ms;
-    uint8_t  fsm_state;      // Current Flight State
+    uint8_t  fsm_state;      // 0=Pad, 1=Boost, 2=Coast, etc.
 
-    // --- RAW SENSORS (INPUT) ---
-    int16_t accel_x;         // m/s² * 100
-    int16_t accel_y;
-    int16_t accel_z;
-    int16_t gyro_x;          // deg/s * 100
-    int16_t gyro_y;
-    int16_t gyro_z;
-    int16_t mag_x;           // µT * 100
-    int16_t mag_y;
-    int16_t mag_z;
-    float   diff_pressure;   // Pascals (Wurth Sensor)
-    float   pressure;        // Pascals (Baro)
+    // --- 2. FILTERED DATA (Best for Telemetry) ---
+    float altitude;          // EKF Estimated Height (m)
+    float velocity;          // EKF Estimated Vertical Velocity (m/s)
+    float accel_z;           // EKF Estimated Vertical Accel (m/s^2)
+    float airbrake_extension;// 0.0 (Closed) to 1.0 (Open)
 
-    // --- MATH RESULTS (OUTPUT) ---
-    float   kalman_alt;      // Estimated Altitude (m)
-    float   kalman_vel;      // Estimated Velocity (m/s)
-    float   kalman_accel;    // Estimated Net Accel (m/s²)
-    float   apogee_pred;     // Predicted Apogee (m)
+    // --- 3. RAW SENSORS (For Debugging/Blackbox) ---
+    // IMU (m/s^2 and rad/s)
+    int16_t ax_raw, ay_raw, az_raw; 
+    int16_t gx_raw, gy_raw, gz_raw;
+    int16_t mx_raw, my_raw, mz_raw;
+    
+    // Barometer & Pitot
+    float pressure_pa;       // Raw Pressure
+    float diff_pressure_pa;  // Raw Airspeed Sensor
+    float temp_c;            // Barometer Temperature
+
+    // --- 4. GPS DATA ---
+    float gps_lat;
+    float gps_lon;
+    float gps_alt;
+    uint8_t gps_sats;
+    uint8_t gps_fix;
 };
-
 // =========================================================
 // GPS SNAPSHOT (Shared Atomic)
 // =========================================================
@@ -56,20 +60,6 @@ struct __attribute__((packed)) GpsState {
     uint8_t  fix_type;      // 3 = 3D Fix
     uint8_t  num_sats;
     bool     updated;       // New data flag
-};
-
-// =========================================================
-// TELEMETRY PACKET (10 Hz)
-// =========================================================
-struct __attribute__((packed)) TelemetryPacket {
-    uint16_t sync;          // 0xB562
-    uint8_t  state;
-    int16_t  accel_z;       // Raw Accel
-    float    alt;           // Kalman Altitude
-    float    vel;           // Kalman Velocity
-    int32_t  lat;           // GPS Lat
-    int32_t  lon;           // GPS Lon
-    uint8_t  checksum;
 };
 
 #endif // FLIGHT_DATA_H

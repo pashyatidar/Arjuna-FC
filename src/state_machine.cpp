@@ -56,20 +56,20 @@ void state_machine_update(RocketState* state) {
 
         case STATE_COAST_HIGH_MACH:
             // Simple timer or velocity check to transition
-            if (state->kalman_vel < 25000) { // < 250 m/s
+            if (state->velocity < 25000) { // < 250 m/s
                  current_state = STATE_COAST_MID_MACH;
             }
             break;
 
         case STATE_COAST_MID_MACH:
-             if (state->kalman_vel < 10000) { // < 100 m/s
+             if (state->velocity < 10000) { // < 100 m/s
                  current_state = STATE_COAST_LOW_MACH;
              }
              break;
 
         case STATE_COAST_LOW_MACH:
             // Apogee Detect (Velocity goes negative)
-            if (state->kalman_vel < -1.0f) {
+            if (state->velocity < -1.0f) {
                 state_timer++;
                 if (state_timer > 10) { 
                     current_state = STATE_DROGUE;
@@ -82,7 +82,7 @@ void state_machine_update(RocketState* state) {
 
         case STATE_DROGUE:
             // Main Deploy (<457m)
-            if (state->kalman_alt < MAIN_DEPLOY_ALT_M) {
+            if (state->altitude < MAIN_DEPLOY_ALT_M) {
                 current_state = STATE_MAIN;
                 fire_pyro(PYRO_MAIN_PIN, "MAIN");
             }
@@ -90,7 +90,7 @@ void state_machine_update(RocketState* state) {
             
         case STATE_MAIN:
             // Landing Detect
-            if (abs(state->kalman_vel) < 0.5f) {
+            if (abs(state->velocity) < 0.5f) {
                 current_state = STATE_RECOVERY;
                 sd_log_event("LANDED");
                 enter_standby_low_power(); // Save battery

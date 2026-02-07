@@ -13,7 +13,7 @@ bool telemetry_init();
 // TASKS
 // =========================================================
 // Main task called by Core 1 Loop @ 10 Hz
-void telemetry_task();
+void telemetry_task(RocketState* state);
 
 // =========================================================
 // POWER MANAGEMENT (The missing declarations)

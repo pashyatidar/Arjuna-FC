@@ -28,7 +28,8 @@ float GROUND_T_K  = 310.5f;    // Will be updated in setup()
 
 int gps_spinlock_id;
 ControlSystem sys;         
-Servo airbrakeServo;       
+Servo airbrakeServo; 
+RocketState latest_telemetry_packet;      
 
 // Helper: Convert Pressure (Pa) to Altitude (m)
 float altitude_from_pressure(float pressure_pa, float p0_pa, float T0_k) {
@@ -49,120 +50,107 @@ float altitude_from_pressure(float pressure_pa, float p0_pa, float T0_k) {
 }
 
 // -------------------------------------------------------------------------
-// CORE 0: ISR (Sensors + Heavy Math + Actuation)
+// CORE 0: ISR (Sensors + Heavy Math + Actuation) - 150 Hz
 // -------------------------------------------------------------------------
 bool flight_control_isr(struct repeating_timer *t) {
-    // 1. Create State Container
-    RocketState state;
-    state.timestamp_ms = millis();
     
     // =================================================================
-    // SENSOR 1: IMU (High Speed - 238Hz) - PERSISTENT
+    // 1. SENSOR READS (With Static Persistence)
     // =================================================================
-    // Static variables hold the "Last Known Good" value.
-    // If I2C glitches or Wire.requestFrom fails, these retain old data.
+    
+    // --- IMU (High Speed - 238Hz) ---
+    // Static ensures that if I2C fails momentarily, we keep the last good data.
     static int16_t ax = 0, ay = 0, az = 0;
     static int16_t gx = 0, gy = 0, gz = 0;
-    
-    // Pass addresses of statics. The function only updates them if I2C succeeds.
     read_imu_fast(&ax, &ay, &az, &gx, &gy, &gz);
-    
-    state.accel_x = ax; state.accel_y = ay; state.accel_z = az;
-    state.gyro_x = gx;  state.gyro_y = gy;  state.gyro_z = gz;
-    
-    // =================================================================
-    // SENSOR 2: ADC (Continuous DMA) - BUFFERED
-    // =================================================================
-    // DMA buffer always holds valid data, no static needed here.
-    uint16_t raw_adc = dma_adc_get_latest_average();
-    float voltage = raw_adc * (3.3f / 4095.0f);
-    state.diff_pressure = (voltage - WURTH_OFFSET_V) * WURTH_SCALE_PA_V;
 
-    // =================================================================
-    // SENSOR 3: BAROMETER (Medium Speed - 64Hz) - PERSISTENT
-    // =================================================================
-    // Loop (150Hz) is faster than Sensor (64Hz).
-    // Static ensures we don't get 0s in the "gaps" between readings.
+    // --- BAROMETER (Medium Speed - 64Hz) ---
+    // Static ensures we don't get 0s in the gaps between updates.
     static float last_p_pa = GROUND_P_PA; 
     static float last_t_c = 25.0f;
-    
-    // Function only updates variables if dps.available() is true
     read_dps368_data(&last_p_pa, &last_t_c);
     
-    state.pressure = last_p_pa;
-    // Calculate Altitude using the persistent pressure
-    float current_alt_m = altitude_from_pressure(state.pressure, GROUND_P_PA, GROUND_T_K);
-
-    // =================================================================
-    // SENSOR 4: MAGNETOMETER (Low Speed - 30Hz) - PERSISTENT
-    // =================================================================
+    // --- MAGNETOMETER (Low Speed - 30Hz) ---
     static int16_t mx = 0, my = 0, mz = 0;
     static int mag_counter = 0;
-    
     mag_counter++;
     if (mag_counter >= 5) {
-        // Only ping hardware every 5th loop (150Hz / 5 = 30Hz)
         read_mag(&mx, &my, &mz);
         mag_counter = 0;
     }
-    
-    state.mag_x = mx; state.mag_y = my; state.mag_z = mz;
 
-    // =================================================================
-    // SENSOR 5: GPS (Very Low Speed - 5Hz) - GLOBAL
-    // =================================================================
-    // Handled by global variable "latest_gps" + mutex.
+    // --- PITOT (DMA Buffer - Continuous) ---
+    uint16_t raw_adc = dma_adc_get_latest_average();
+    float voltage = raw_adc * (3.3f / 4095.0f);
+    float pitot_pa = (voltage - WURTH_OFFSET_V) * WURTH_SCALE_PA_V;
+
+    // --- GPS (Global Snapshot) ---
     GpsState gps_now;
     uint32_t irq = spin_lock_blocking(gps_spinlock);
     memcpy(&gps_now, (void*)&latest_gps, sizeof(GpsState));
     spin_unlock(gps_spinlock, irq);
 
-    // ---------------------------------------------------------------------
-    // 7. HEAVY MATH: EKF + AIRBRAKES
-    // ---------------------------------------------------------------------
-    float dt = 1.0f / 150.0f; // Fixed 150Hz dt
+    // =================================================================
+    // 2. MATH & CONTROL SYSTEM (The Brain)
+    // =================================================================
+    float dt = 1.0f / 150.0f; // Fixed Step
+
+    // Calculate Altitude (AGL) from Pressure
+    float current_alt_m = altitude_from_pressure(last_p_pa, GROUND_P_PA, GROUND_T_K);
     
-    // SCALING: Convert raw 16G int16 to m/s^2
-    // formula: raw * (0.732 / 1000) * 9.81
-    float az_ms2 = (float)state.accel_z * ACCEL_SCALE_FACTOR;
+    // Scale Accel to m/s^2 (EKF Input)
+    float az_ms2 = (float)az * ACCEL_SCALE_FACTOR;
 
-    // Get current FSM state
+    // Run EKF + Airbrakes
     int fsm_state = get_current_state();
-
-    // RUN THE SYSTEM (EKF + PID)
-    // Uses the "Zero-Order Held" persistent values
     sys.update(az_ms2, current_alt_m, dt, fsm_state);
 
-    // ACTUATE SERVO
-    // Map 0.0-1.0 command to 0-90 degrees
+    // Actuate Servo
     int servo_angle = (int)(sys.servo_cmd * 90.0f); 
     airbrakeServo.write(servo_angle);
 
-    // ---------------------------------------------------------------------
-    // 8. LOGGING & STATE UPDATE
-    // ---------------------------------------------------------------------
-    // Log the EKF estimates (Smooth) rather than Raw Sensors (Noisy)
-    state.kalman_alt = sys.estimated_h;
-    state.kalman_vel = sys.estimated_v;
-    state.kalman_accel = az_ms2;       
-    state.apogee_pred = 0.0f; // Add this to control_system.h if you want to log it
-    
-    // Update State Machine logic with clean EKF data
-    RocketState filtered_state = state; 
-    filtered_state.kalman_alt = sys.estimated_h;
-    filtered_state.kalman_vel = sys.estimated_v;
-    
-    state_machine_update(&filtered_state);
-    
-    // Save final determined state for logging
-    state.fsm_state = get_current_state();
+    // =================================================================
+    // 3. PACKET POPULATION (For Telemetry & SD)
+    // =================================================================
+    RocketState state;
+    state.timestamp_ms = millis();
+    state.fsm_state    = (uint8_t)fsm_state;
 
-    // Push to Ring Buffer for SD Card (Core 1 handles the writing)
+    // --- A. FILTERED DATA (Best for Telemetry) ---
+    state.altitude           = sys.estimated_h;      // EKF Height
+    state.velocity           = sys.estimated_v;      // EKF Velocity
+    state.accel_z            = az_ms2;               // Scaled Accel
+    state.airbrake_extension = sys.servo_cmd;        // 0.0 to 1.0
+
+    // --- B. RAW DATA (For Debugging) ---
+    state.ax_raw = ax; state.ay_raw = ay; state.az_raw = az;
+    state.gx_raw = gx; state.gy_raw = gy; state.gz_raw = gz;
+    state.mx_raw = mx; state.my_raw = my; state.mz_raw = mz;
+    
+    state.pressure_pa      = last_p_pa;
+    state.temp_c           = last_t_c;
+    state.diff_pressure_pa = pitot_pa;
+
+    // --- C. GPS DATA ---
+    state.gps_lat  = gps_now.lat;
+    state.gps_lon  = gps_now.lon;
+    state.gps_alt  = gps_now.alt_msl / 1000.0f; // Convert mm to meters
+    state.gps_sats = gps_now.num_sats;
+    state.gps_fix  = gps_now.fix_type;
+
+    // =================================================================
+    // 4. LOGGING & STATE UPDATES
+    // =================================================================
+    
+    // Update State Machine with clean EKF data
+    // (We cast to RocketState* because your FSM expects it)
+    state_machine_update(&state);
+    
+    // Push to Buffer (SD Logger & Telemetry on Core 1 will grab this)
     sd_buffer.push(state);
 
     return true; 
 }
-
 void loop() {
     gps_ubx_task(); 
     watchdog_update();
@@ -224,7 +212,7 @@ void loop1() {
     }
     
     if (millis() - last_telem_ms > 100) {
-        telemetry_task(); 
+        telemetry_task(&latest_telemetry_packet); 
         last_telem_ms = millis();
     }
 }
