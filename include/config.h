@@ -38,7 +38,7 @@
 // to match this baud rate using AT+IPR=115200
 #define UART1_TX_PIN        4
 #define UART1_RX_PIN        5
-#define UART1_BAUD          115200 
+#define UART1_BAUD          9600 
 
 // ADC: WURTH DIFFERENTIAL PRESSURE
 #define ADC_DIFFPRESS_PIN   26  // GPIO 26 (ADC0)
