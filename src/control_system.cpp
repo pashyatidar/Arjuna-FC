@@ -72,6 +72,7 @@ void ControlSystem::update(float acc_z, float baro_alt, float dt, int state_id) 
     // Save estimates for logging
     estimated_h = ekf.X.x0;
     estimated_v = ekf.X.x1;
+    estimated_az= acc_z; // Just for telemetry, not used in control law
 
     // --- 2. Update Airbrakes ---
     // Only allow control if in COAST (2) and moving UP

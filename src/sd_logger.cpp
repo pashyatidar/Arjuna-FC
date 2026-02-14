@@ -17,7 +17,6 @@ bool sd_logger_init() {
         return false;
     }
     
-    // Create unique filenames
     char name[15];
     for (int i=0; i<100; i++) {
         sprintf(name, "FLT%02d.BIN", i);
@@ -33,18 +32,15 @@ bool sd_logger_init() {
     return sd_ok;
 }
 
-// Log Unified Packet (Called by Core 1 Loop)
 void sd_log_data(RocketState* state) {
     if (sd_ok) {
         log_file.write((uint8_t*)state, sizeof(RocketState));
         
-        // Sync every ~100 writes to save SD life but prevent data loss
         static int sync = 0;
         if (++sync > 100) { log_file.flush(); sync=0; }
     }
 }
 
-// Log Text Event
 void sd_log_event(const char* msg) {
     if (sd_ok) {
         event_file.print(millis());

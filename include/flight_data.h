@@ -22,32 +22,31 @@ typedef enum {
 // =========================================================
 struct __attribute__((packed)) RocketState {
     // --- 1. SYSTEM STATUS ---
-    uint32_t timestamp_ms;
-    uint8_t  fsm_state;      // 0=Pad, 1=Boost, 2=Coast, etc.
+    uint32_t timestamp_ms;   // Internal "Stopwatch" time
+    uint8_t  fsm_state;
 
-    // --- 2. FILTERED DATA (Best for Telemetry) ---
-    float altitude;          // EKF Estimated Height (m)
-    float velocity;          // EKF Estimated Vertical Velocity (m/s)
-    float accel_z;           // EKF Estimated Vertical Accel (m/s^2)
-    float airbrake_extension;// 0.0 (Closed) to 1.0 (Open)
+    // --- 2. FILTERED DATA (m, m/s, m/s^2) ---
+    float altitude;          
+    float velocity;          
+    float accel_filtered_z;  
+    float airbrake_extension;
 
-    // --- 3. RAW SENSORS (For Debugging/Blackbox) ---
-    // IMU (m/s^2 and rad/s)
-    int16_t ax_raw, ay_raw, az_raw; 
-    int16_t gx_raw, gy_raw, gz_raw;
-    int16_t mx_raw, my_raw, mz_raw;
+    // --- 3. CALIBRATED SENSORS (SI UNITS: m/s^2, deg/s, uT) ---
+    float ax, ay, az;        // Linear Acceleration
+    float gx, gy, gz;        // Angular Velocity
+    float mx, my, mz;        // Magnetic Field
     
-    // Barometer & Pitot
-    float pressure_pa;       // Raw Pressure
-    float diff_pressure_pa;  // Raw Airspeed Sensor
-    float temp_c;            // Barometer Temperature
+    float pressure_pa;       
+    float diff_pressure_pa;  
+    float temp_c;            
 
-    // --- 4. GPS DATA ---
-    float gps_lat;
-    float gps_lon;
-    float gps_alt;
-    uint8_t gps_sats;
-    uint8_t gps_fix;
+    // --- 4. GPS DATA (High Precision & Global Sync) ---
+    int32_t  gps_lat;        // Degrees * 1e7
+    int32_t  gps_lon;        // Degrees * 1e7
+    float    gps_alt;        // MSL Altitude (m)
+    uint32_t gps_iTOW;       // Keep this for global sync!
+    uint8_t  gps_sats;
+    uint8_t  gps_fix;
 };
 // =========================================================
 // GPS SNAPSHOT (Shared Atomic)

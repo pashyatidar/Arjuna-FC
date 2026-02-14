@@ -5,7 +5,6 @@
 
 #define GPSSerial Serial1
 
-// UBX Parsing Globals
 const uint8_t UBX_HEADER[] = {0xB5, 0x62};
 const uint8_t CLASS_NAV = 0x01;
 const uint8_t ID_PVT    = 0x07;
@@ -18,9 +17,6 @@ static uint16_t payload_idx;
 static uint8_t ck_a, ck_b, rx_ck_a;
 static uint8_t payload[100]; 
 
-// =========================================================
-// HELPERS
-// =========================================================
 uint32_t extract_u32(uint8_t* buf, uint8_t offset) {
     uint32_t res; memcpy(&res, &buf[offset], 4); return res;
 }
@@ -28,57 +24,67 @@ int32_t extract_i32(uint8_t* buf, uint8_t offset) {
     int32_t res; memcpy(&res, &buf[offset], 4); return res;
 }
 
-// Send UBX Packet to GPS
 void send_ubx(uint8_t* cmd, uint8_t len) {
     for(int i=0; i<len; i++) GPSSerial.write(cmd[i]);
     GPSSerial.flush();
 }
 
-// =========================================================
-// INIT
-// =========================================================
+void gps_disable_nmea_output() {
+    
+    uint8_t packet[] = {
+        0xB5, 0x62,             
+        0x06, 0x8A,            
+        0x0E, 0x00,             
+        0x00,                   
+        0x01,                   
+        0x00, 0x00,           
+        0x01, 0x00, 0x74, 0x10, 
+        0x01,                   
+        0x02, 0x00, 0x74, 0x10, 
+        0x00,                   
+        0x8D, 0x5D 
+    };
+    
+    send_ubx(packet, sizeof(packet));
+    DEBUG_PRINTLN("[GPS] NMEA Output Disabled (UBX Only)");
+}
+
 bool gps_init() {
     DEBUG_PRINT("[GPS] Init UBX @ 115200... ");
     GPSSerial.setTX(UART0_TX_PIN);
     GPSSerial.setRX(UART0_RX_PIN);
     GPSSerial.setFIFOSize(256);
     GPSSerial.begin(UART0_BAUD);
+    delay(100);
+    gps_disable_nmea_output();
     DEBUG_PRINTLN("OK");
     return true;
 }
 
-// =========================================================
-// POWER MODES
-// =========================================================
-
 void gps_set_low_power() {
-    // Set Rate to 1Hz (1000ms)
-    // UBX-CFG-RATE: 06 08 06 00 [E8 03] [01 00] [01 00] [CKA CKB]
-    // 0x03E8 = 1000ms
     uint8_t packet[] = {
         0xB5, 0x62, 0x06, 0x08, 0x06, 0x00, 
         0xE8, 0x03, 0x01, 0x00, 0x01, 0x00, 
-        0x01, 0x39 // Checksum
+        0x01, 0x39
     };
     send_ubx(packet, sizeof(packet));
     DEBUG_PRINTLN("[GPS] Set to 1Hz");
 }
 
 void gps_set_flight_mode() {
-    // Set Rate to 10Hz (100ms)
-    // 0x0064 = 100ms
-    uint8_t packet[] = {
-        0xB5, 0x62, 0x06, 0x08, 0x06, 0x00, 
-        0x64, 0x00, 0x01, 0x00, 0x01, 0x00, 
-        0x7A, 0x12 // Checksum
+    uint8_t packet_20hz[] = {
+        0xB5, 0x62, 
+        0x06, 0x08, 
+        0x06, 0x00, 
+        0x32, 0x00,
+        0x01, 0x00, 
+        0x01, 0x00, 
+        0x48, 0xE6 
     };
-    send_ubx(packet, sizeof(packet));
-    DEBUG_PRINTLN("[GPS] Set to 10Hz");
+    send_ubx(packet_20hz, sizeof(packet_20hz));
+    DEBUG_PRINTLN("[GPS] Set to 20Hz");
 }
 
-// =========================================================
-// PARSER TASK
-// =========================================================
 void gps_ubx_task() {
     while (GPSSerial.available()) {
         uint8_t c = GPSSerial.read();

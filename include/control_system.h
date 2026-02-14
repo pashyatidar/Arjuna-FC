@@ -11,7 +11,8 @@ public:
     // --- State Variables (Public for Telemetry) ---
     float estimated_h = 0.0f;
     float estimated_v = 0.0f;
-    float servo_cmd = 0.0f; // 0.0 to 1.0
+    float estimated_az = 0.0f; 
+    float servo_cmd = 0.0f;
 
     // --- Functions ---
     void begin();

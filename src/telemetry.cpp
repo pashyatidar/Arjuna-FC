@@ -17,6 +17,9 @@ bool telemetry_init() {
     LoRaSerial.println("ATZ");
     delay(2000);
     
+    LoRaSerial.println("AT+CRFOP=22");
+    delay(100);
+
     LoRaSerial.println("AT+ADDRESS=1");
     delay(100);
     

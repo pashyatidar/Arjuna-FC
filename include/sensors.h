@@ -1,32 +1,18 @@
-#ifndef SENSORS_H
-#define SENSORS_H
-
+#pragma once
 #include <stdint.h>
 #include <Arduino.h>
 
-// =========================================================
-// INITIALIZATION
-// =========================================================
 bool sensors_init();
 
-// =========================================================
-// DIRECT READ FUNCTIONS (Called from Core 0 ISR)
-// =========================================================
-
-// FAST IMU READ (Accel & Gyro)
 void read_imu_fast(int16_t* ax, int16_t* ay, int16_t* az, 
                    int16_t* gx, int16_t* gy, int16_t* gz);
 
-// MAGNETOMETER READ
+void read_imu_calibrated(float* ax, float* ay, float* az, 
+                         float* gx, float* gy, float* gz);
+
 void read_mag(int16_t* mx, int16_t* my, int16_t* mz);
 
-// BAROMETER READ (Returns Pressure in Pascals)
+void write_i2c_reg(uint8_t addr, uint8_t reg, uint8_t val) ;
+void sensors_set_low_power();
+void sensors_set_flight_mode();
 void read_dps368_data(float* pressure_pa, float* temp_celsius);
-
-// =========================================================
-// POWER MANAGEMENT
-// =========================================================
-void lsm9ds1_set_low_power();
-void lsm9ds1_set_full_power();
-
-#endif // SENSORS_H
