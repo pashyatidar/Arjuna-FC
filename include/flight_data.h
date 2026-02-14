@@ -21,32 +21,39 @@ typedef enum {
 // UNIFIED ROCKET STATE (150 Hz)
 // =========================================================
 struct __attribute__((packed)) RocketState {
-    // --- 1. SYSTEM STATUS ---
-    uint32_t timestamp_ms;   // Internal "Stopwatch" time
+    uint32_t timestamp_ms;
     uint8_t  fsm_state;
 
-    // --- 2. FILTERED DATA (m, m/s, m/s^2) ---
-    float altitude;          
-    float velocity;          
-    float accel_filtered_z;  
-    float airbrake_extension;
+    // --- Control System Output ---
+    float altitude;          // Filtered Altitude (AGL)
+    float velocity;          // Filtered Vertical Velocity
+    float acc_z_earth_frame; // <--- NEW: True Vertical Accel (Gravity Removed)
+    float airbrake_extension; 
 
-    // --- 3. CALIBRATED SENSORS (SI UNITS: m/s^2, deg/s, uT) ---
-    float ax, ay, az;        // Linear Acceleration
-    float gx, gy, gz;        // Angular Velocity
-    float mx, my, mz;        // Magnetic Field
+    // --- Raw Sensors (Body Frame) ---
+    float ax_body, ay_body, az_body; // <--- RENAMED: Explicitly "Body"
+    float gx_rad, gy_rad, gz_rad;    // <--- CHANGED: Log Radians (standard for math) OR Deg (standard for reading)? 
+                                     // Let's keep Deg for readability, but use Rad for math. 
+                                     // Actually, sticking to your previous "deg/s" log is fine.
+    float gx_deg, gy_deg, gz_deg;    
     
-    float pressure_pa;       
-    float diff_pressure_pa;  
-    float temp_c;            
+    float mx_ut, my_ut, mz_ut;       // <--- RENAMED: Explicit units (uT)
 
-    // --- 4. GPS DATA (High Precision & Global Sync) ---
-    int32_t  gps_lat;        // Degrees * 1e7
-    int32_t  gps_lon;        // Degrees * 1e7
-    float    gps_alt;        // MSL Altitude (m)
-    uint32_t gps_iTOW;       // Keep this for global sync!
+    float pressure_pa;
+    float temp_c;
+    float diff_pressure_pa;
+
+    // --- GPS ---
+    int32_t  gps_lat;
+    int32_t  gps_lon;
+    float    gps_alt;
+    uint32_t gps_iTOW;
     uint8_t  gps_sats;
     uint8_t  gps_fix;
+
+    // --- New Orientation Data ---
+    float tilt_angle_deg;    // <--- NEW: 0 = Vertical, 90 = Horizontal
+    float q0, q1, q2, q3;    // <--- NEW: Full Quaternion (Vital for post-flight debug)
 };
 // =========================================================
 // GPS SNAPSHOT (Shared Atomic)

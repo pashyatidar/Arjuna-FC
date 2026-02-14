@@ -39,7 +39,7 @@ void state_machine_update(RocketState* state) {
     switch (current_state) {
         case STATE_STANDBY:
             // Launch Detect (>3G)
-            if (state->accel_filtered_z > 30.0f) { 
+            if (state->acc_z_earth_frame > 30.0f) { 
                 current_state = STATE_BOOST;
                 exit_standby_low_power(); // Wake up everything!
                 sd_log_event("LAUNCH");
@@ -48,7 +48,7 @@ void state_machine_update(RocketState* state) {
 
         case STATE_BOOST:
             // Burnout Detect (Negative G)
-            if (state->accel_filtered_z < -500) {
+            if (state->acc_z_earth_frame < -500) {
                 current_state = STATE_COAST_HIGH_MACH;
                 sd_log_event("MECO");
             }
