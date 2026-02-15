@@ -4,7 +4,7 @@
 namespace ab {
 
 struct PredictorParams {
-  float dt_sim = 0.02f;     // internal sim step
+  float dt = 0.0067f;   
   int   max_steps = 2000;   // dt*steps = max simulated time
 };
 
@@ -32,7 +32,7 @@ struct ApogeePredictor {
     for (int i = 0; i < pp.max_steps; ++i) {
       if (x.v_mps <= 0.0f) break;
 
-      plant.step(x, brake01, pp.dt_sim);
+      plant.step(x, brake01, pp.dt);
       if (x.h_m > h_max) h_max = x.h_m;
 
       if (x.h_m < -1000.0f || x.h_m > 200000.0f) break;
@@ -80,8 +80,8 @@ struct ApogeePredictor {
       dbg.a_total = a_total;
 
       // --- Euler integration (same as plant.step but using our computed a_total) ---
-      x.h_m   += x.v_mps * pp.dt_sim;
-      x.v_mps += a_total * pp.dt_sim;
+      x.h_m   += x.v_mps * pp.dt;
+      x.v_mps += a_total * pp.dt;
 
       if (x.h_m > h_max) h_max = x.h_m;
       if (x.h_m < -1000.0f || x.h_m > 200000.0f) break;

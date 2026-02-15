@@ -153,7 +153,6 @@ struct EKF3 {
       m = m_coast_kg;
       cov_scale = 1.0f;
     }
-
     // k = rho*Cd*Area/(2*m)
     const float k = (rho * Cd * area_m2) / (2.0f * m);
 

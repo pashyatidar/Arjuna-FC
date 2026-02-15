@@ -24,10 +24,12 @@ struct __attribute__((packed)) RocketState {
     uint32_t timestamp_ms;
     uint8_t  fsm_state;
 
-    // --- Control System Data ---
+    // --- Estimator State ---
     float altitude;          
     float velocity;          
     float acc_z_earth_frame; 
+
+    // --- Control System Data ---
     float airbrake_extension;
 
     // --- Physics Data ---

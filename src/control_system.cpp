@@ -1,12 +1,13 @@
 #include "control_system.h"
 #include "physics_utils.h" 
-#include "airbrakes/atmosphere.hpp" //
+#include "airbrakes/atmosphere.hpp"
 #include "airbrakes/aero_lut.hpp"
 
 // Rocket Constants
-static const float MASS_KG = 8.0f;          
-static const float TARGET_APOGEE = 3000.0f; 
+static const float MASS_KG = 8.0f;    // Mass after burnout    
+static const float TARGET_APOGEE = 3100.0f; 
 
+// Utility function for Control configuration
 void ControlSystem::begin() {
     ekf.init();
     ekf.setInitialState(0.0f, 0.0f, 0.0f); 
@@ -16,8 +17,8 @@ void ControlSystem::begin() {
     // Controller Config
     static ab::ControllerConfig cfg{};
     cfg.target_apogee_m = TARGET_APOGEE;
-    cfg.k_trim = 0.30f;
-    cfg.trim_limit = 0.20f;
+    cfg.k_trim = 0.30f; // Gain for trim
+    cfg.trim_limit = 0.30f; 
     cfg.use_lagged_u_for_drag = true;
 
     static ab::PlantParams plant{};
@@ -25,20 +26,20 @@ void ControlSystem::begin() {
     plant.g = Physics::G_EARTH; 
 
     static ab::PredictorParams pred{};
-    pred.dt_sim = 0.02f;
+    pred.dt = 0.02f;
     pred.max_steps = 2500;
 
     static ab::Hysteresis hyst{};
     hyst.on_threshold_m = 15.0f;
     hyst.off_threshold_m = 5.0f;
 
-    static ab::ActuatorParams act{};
+    static ab::ActuatorParams act{}; //need to map this to actual servo params
     act.tau_s = 0.10f; 
     act.min_cmd = 0.0f;
     act.max_cmd = 1.0f;
 
     static ab::ModelParams mp{};
-    mp.v_eps = 2.5f;
+    mp.v_eps = 2.5f; // deadband for velocity
     mp.u_min = 0.0f;
     mp.u_max = 1.0f;
 
@@ -54,7 +55,14 @@ void ControlSystem::begin() {
 void ControlSystem::update(float acc_z_earth, float baro_alt, float dt, int state_id) {
     
     // 1. EKF Step
-    int ekf_mode = (state_id >= 2 && state_id <= 6) ? 1 : 0;
+    int ekf_mode = 0; // Default (States 0, 5, 6, 7)
+
+    if (state_id == 1) { 
+        ekf_mode = 1; // STATE_BOOST
+    } 
+    else if (state_id >= 2 && state_id <= 4) {
+        ekf_mode = 2; // STATE_COAST_HIGH, MID, LOW
+    }
     float ekf_acc_input = acc_z_earth + Physics::G_EARTH; // Add gravity back
     ekf.step(ekf_mode, baro_alt, ekf_acc_input, dt);
 
@@ -65,7 +73,7 @@ void ControlSystem::update(float acc_z_earth, float baro_alt, float dt, int stat
     // 2. Control Logic
     bool allow_control = (state_id == 3); 
 
-    if (state_id == 2 || state_id == 3) { 
+    if (state_id == 3) { 
         float v_current = fabsf(estimated_v); 
         float h_current = estimated_h;
         
@@ -87,6 +95,7 @@ void ControlSystem::update(float acc_z_earth, float baro_alt, float dt, int stat
 
         ab::Command out = controller->step(in, dt, allow_control);
         servo_cmd = out.u;
+        /// Mapping function of u to servo angle
 
     } else {
         servo_cmd = 0.0f;

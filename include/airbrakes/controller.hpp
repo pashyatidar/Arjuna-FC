@@ -16,7 +16,7 @@ struct ControllerConfig {
 
   // Trim settings (same meaning as Python)
   float k_trim = 0.3f;
-  float trim_limit = 0.2f; // max absolute trim added to u_ff
+  float trim_limit = 0.3f; // max absolute trim added to u_ff
 
   // If you want to pick which u to use for drag linearization:
   // use_lagged_u_for_drag=true matches Python "u_with_lag".
