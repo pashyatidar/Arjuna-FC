@@ -1,6 +1,8 @@
 #ifndef CONFIG_H
 #define CONFIG_H
 
+#include "pico/stdlib.h"
+
 // =========================================================
 // DEBUG MODE (Comment out for flight mode)
 // =========================================================

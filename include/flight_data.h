@@ -24,24 +24,26 @@ struct __attribute__((packed)) RocketState {
     uint32_t timestamp_ms;
     uint8_t  fsm_state;
 
-    // --- Control System Output ---
-    float altitude;          // Filtered Altitude (AGL)
-    float velocity;          // Filtered Vertical Velocity
-    float acc_z_earth_frame; // <--- NEW: True Vertical Accel (Gravity Removed)
-    float airbrake_extension; 
+    // --- Control System Data ---
+    float altitude;          // Filtered Altitude (m)
+    float velocity;          // Filtered Vertical Velocity (m/s)
+    float acc_z_earth_frame; // True Vertical Acceleration (m/s^2, Gravity Removed)
+    float airbrake_extension;// Servo Position (0.0 - 1.0)
 
-    // --- Raw Sensors (Body Frame) ---
-    float ax_body, ay_body, az_body; // <--- RENAMED: Explicitly "Body"
-    float gx_rad, gy_rad, gz_rad;    // <--- CHANGED: Log Radians (standard for math) OR Deg (standard for reading)? 
-                                     // Let's keep Deg for readability, but use Rad for math. 
-                                     // Actually, sticking to your previous "deg/s" log is fine.
-    float gx_deg, gy_deg, gz_deg;    
-    
-    float mx_ut, my_ut, mz_ut;       // <--- RENAMED: Explicit units (uT)
+    // --- Physics Data (NEW) ---
+    float mach_number;       // Mach Number
+    float airspeed_tas;      // True Airspeed (m/s)
+    float tilt_angle_deg;    // Deviation from Vertical
 
+    // --- Raw Sensors ---
+    float ax_body, ay_body, az_body; // m/s^2
+    float gx_deg, gy_deg, gz_deg;    // deg/s
+    float mx_ut, my_ut, mz_ut;       // uT
+
+    // --- Environment ---
     float pressure_pa;
     float temp_c;
-    float diff_pressure_pa;
+    float diff_pressure_pa; // Pitot
 
     // --- GPS ---
     int32_t  gps_lat;
@@ -50,10 +52,6 @@ struct __attribute__((packed)) RocketState {
     uint32_t gps_iTOW;
     uint8_t  gps_sats;
     uint8_t  gps_fix;
-
-    // --- New Orientation Data ---
-    float tilt_angle_deg;    // <--- NEW: 0 = Vertical, 90 = Horizontal
-    float q0, q1, q2, q3;    // <--- NEW: Full Quaternion (Vital for post-flight debug)
 };
 // =========================================================
 // GPS SNAPSHOT (Shared Atomic)

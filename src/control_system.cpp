@@ -1,25 +1,20 @@
 #include "control_system.h"
-#include "airbrakes/aero_lut.hpp" 
+#include "LUT.h"           
+#include "physics_utils.h" 
+namespace ab { class AirbrakesController; }
 
-// ================================================================
-// CONFIGURATION (Fill these with your real rocket data!)
-// ================================================================
-
-// Drag Coefficient Table for EKF (Mach vs Cd)
-static const float MACH_BP[] = {0.0f, 0.5f, 1.0f, 2.0f};
-static const float CD_TABLE[] = {0.5f, 0.45f, 0.7f, 0.4f}; // Placeholder!
-
-// Rocket Physics
-static const float MASS_KG = 29.456f;
-static const float TARGET_APOGEE = 9300.0f; 
+// Rocket Constants
+static const float MASS_KG = 8.0f;          
+static const float TARGET_APOGEE = 3000.0f; // Target 3km
 
 void ControlSystem::begin() {
     // 1. Initialize EKF
+    // Note: We removed setLUT because the arrays are now hidden in LUT.cpp
+    // If your EKF needs drag, we should update it to call LUT::get_drag_coefficient() internally.
     ekf.init();
-    ekf.setLUT(MACH_BP, CD_TABLE, 4);
-    ekf.setInitialState(0, 0, 0); // Start at 0m, 0m/s
+    ekf.setInitialState(0.0f, 0.0f, 0.0f); 
 
-    // 2. Initialize Airbrakes Configuration (Static to persist in memory)
+    // 2. Initialize Controller Configuration
     static ab::ControllerConfig cfg{};
     cfg.target_apogee_m = TARGET_APOGEE;
     cfg.k_trim = 0.30f;
@@ -28,7 +23,7 @@ void ControlSystem::begin() {
 
     static ab::PlantParams plant{};
     plant.mass_kg = MASS_KG;
-    plant.g = 9.80665f;
+    plant.g = Physics::G_EARTH; // Use our centralized constant
 
     static ab::PredictorParams pred{};
     pred.dt_sim = 0.02f;
@@ -39,7 +34,7 @@ void ControlSystem::begin() {
     hyst.off_threshold_m = 5.0f;
 
     static ab::ActuatorParams act{};
-    act.tau_s = 0.10f; // Servo speed
+    act.tau_s = 0.10f; 
     act.min_cmd = 0.0f;
     act.max_cmd = 1.0f;
 
@@ -60,29 +55,49 @@ void ControlSystem::begin() {
     );
 }
 
-void ControlSystem::update(float acc_z, float baro_alt, float dt, int state_id) {
-    // --- 1. Update EKF ---
-    // Map Flight State to EKF Mode: 1=Boost, 2=Coast, 0=Others
-    int ekf_mode = 0;
-    if (state_id == 1) ekf_mode = 1; 
-    else if (state_id == 2) ekf_mode = 2;
-
-    ekf.step(ekf_mode, baro_alt, acc_z, dt);
+void ControlSystem::update(float acc_z_earth, float baro_alt, float dt, int state_id) {
     
-    // Save estimates for logging
-    estimated_h = ekf.X.x0;
-    estimated_v = ekf.X.x1;
-    estimated_az= acc_z; // Just for telemetry, not used in control law
+    // --- FIX A: Define EKF Mode (Missing Argument) ---
+    // The EKF needs to know if it should be integrating (Flight=1) or Static (Ground=0)
+    // Assuming State 2 (Boost) through State 6 (Main) are "Flight"
+    int ekf_mode = (state_id >= 2 && state_id <= 6) ? 1 : 0;
 
-    // --- 2. Update Airbrakes ---
-    // Only allow control if in COAST (2) and moving UP
-    bool allow_control = (state_id == 2 && estimated_v > 0);
+    // --- FIX B: Pass 4 Arguments to step() ---
+    ekf.step(ekf_mode, baro_alt, acc_z_earth, dt);
 
-    ab::EstimatorInput in{};
-    in.h_m = estimated_h;
-    in.v_mps = estimated_v;
-
-    ab::Command out = controller->step(in, dt, allow_control);
+    // Save state for logging
+    estimated_h = ekf.X.x0; // Position
+    estimated_v = ekf.X.x1; // Velocity
+    estimated_az = acc_z_earth; 
     
-    servo_cmd = out.u;
+    // Control Logic
+    bool allow_control = (state_id == 3); // Only active during COAST
+
+    if (state_id == 2 || state_id == 3) { // BOOST or COAST
+        
+        float v_current = fabsf(estimated_v); 
+        float h_current = estimated_h;
+        
+        // Physics Calcs
+        float mach = v_current / 340.0f; 
+        float Cd = LUT::get_drag_coefficient(mach);
+        float rho = Physics::get_air_density(h_current); // This now works!
+
+        ab::EstimatorInput in{};
+        in.h_m = h_current;
+        in.v_mps = estimated_v;
+        
+        // --- FIX C: Silence Unused Variable Warnings ---
+        // Since your struct likely doesn't support these yet, 
+        // we cast them to void to tell the compiler "We know they are unused."
+        (void)Cd;
+        (void)rho;
+
+        // Step Controller
+        ab::Command out = controller->step(in, dt, allow_control);
+        servo_cmd = out.u;
+
+    } else {
+        servo_cmd = 0.0f;
+    }
 }

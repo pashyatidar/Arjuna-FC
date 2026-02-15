@@ -4,7 +4,6 @@
 
 RingBuffer<RocketState, SD_BUFFER_SIZE> sd_buffer;
 volatile GpsState latest_gps;
-spin_lock_t* gps_spinlock;
 static spin_lock_t* sd_buffer_lock;
 
 void buffer_manager_init() {
