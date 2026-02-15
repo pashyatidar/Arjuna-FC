@@ -1,21 +1,19 @@
-#include "control_system.h"    
+#include "control_system.h"
 #include "physics_utils.h" 
+#include "airbrakes/atmosphere.hpp" //
 #include "airbrakes/aero_lut.hpp"
-namespace ab { class AirbrakesController; }
 
 // Rocket Constants
 static const float MASS_KG = 8.0f;          
-static const float TARGET_APOGEE = 3000.0f; // Target 3km
+static const float TARGET_APOGEE = 3000.0f; 
 
 void ControlSystem::begin() {
-    // 1. Initialize EKF
-    // Note: We removed setLUT because the arrays are now hidden in LUT.cpp
-    // If your EKF needs drag, we should update it to call LUT::get_drag_coefficient() internally.
     ekf.init();
     ekf.setInitialState(0.0f, 0.0f, 0.0f); 
+    // Link EKF to Aero LUT
     ekf.setLUT(ab::DragLUT::DRAG_BP, ab::DragLUT::CD_TABLE, ab::DragLUT::N);
 
-    // 2. Initialize Controller Configuration
+    // Controller Config
     static ab::ControllerConfig cfg{};
     cfg.target_apogee_m = TARGET_APOGEE;
     cfg.k_trim = 0.30f;
@@ -24,7 +22,7 @@ void ControlSystem::begin() {
 
     static ab::PlantParams plant{};
     plant.mass_kg = MASS_KG;
-    plant.g = Physics::G_EARTH; // Use our centralized constant
+    plant.g = Physics::G_EARTH; 
 
     static ab::PredictorParams pred{};
     pred.dt_sim = 0.02f;
@@ -50,52 +48,43 @@ void ControlSystem::begin() {
     sp.K = 0.1f; sp.phi = 10.0f;
     sp.v_eps = mp.v_eps;
 
-    // Create the controller
-    controller = new ab::AirbrakesController(
-        cfg, plant, pred, hyst, act, mp, sp
-    );
+    controller = new ab::AirbrakesController(cfg, plant, pred, hyst, act, mp, sp);
 }
 
 void ControlSystem::update(float acc_z_earth, float baro_alt, float dt, int state_id) {
     
-    // --- FIX A: Define EKF Mode (Missing Argument) ---
-    // The EKF needs to know if it should be integrating (Flight=1) or Static (Ground=0)
-    // Assuming State 2 (Boost) through State 6 (Main) are "Flight"
+    // 1. EKF Step
     int ekf_mode = (state_id >= 2 && state_id <= 6) ? 1 : 0;
-    float ekf_acc_input = acc_z_earth + Physics::G_EARTH;
-
-    // --- FIX B: Pass 4 Arguments to step() ---
+    float ekf_acc_input = acc_z_earth + Physics::G_EARTH; // Add gravity back
     ekf.step(ekf_mode, baro_alt, ekf_acc_input, dt);
 
-    // Save state for logging
-    estimated_h = ekf.X.x0; // Position
-    estimated_v = ekf.X.x1; // Velocity
+    estimated_h = ekf.X.x0;
+    estimated_v = ekf.X.x1;
     estimated_az = acc_z_earth; 
     
-    // Control Logic
-    bool allow_control = (state_id == 3); // Only active during COAST
+    // 2. Control Logic
+    bool allow_control = (state_id == 3); 
 
-    if (state_id == 2 || state_id == 3) { // BOOST or COAST
-        
+    if (state_id == 2 || state_id == 3) { 
         float v_current = fabsf(estimated_v); 
         float h_current = estimated_h;
         
-        // Physics Calcs
-        float mach = v_current / 340.0f; 
-        float Cd = ab::DragLUT::interp_1d_clip(mach, ab::DragLUT::DRAG_BP, ab::DragLUT::CD_TABLE);
-        float rho = Physics::get_air_density(h_current); // This now works!
+        // --- UNIVERSAL ATMOSPHERE & MACH ---
+        float rho = 0.0f;
+        float a_sound = 0.0f;
+        ab::Atmosphere::isa(h_current, rho, a_sound); //
+
+        // Consistent Mach Calculation
+        float mach = Physics::calculate_mach_from_velocity(v_current, a_sound);
 
         ab::EstimatorInput in{};
         in.h_m = h_current;
         in.v_mps = estimated_v;
-        
-        // --- FIX C: Silence Unused Variable Warnings ---
-        // Since your struct likely doesn't support these yet, 
-        // we cast them to void to tell the compiler "We know they are unused."
-        (void)Cd;
+        // If EstimatorInput supports rho/mach, assign them here.
+        // Otherwise silence warnings:
         (void)rho;
+        (void)mach;
 
-        // Step Controller
         ab::Command out = controller->step(in, dt, allow_control);
         servo_cmd = out.u;
 

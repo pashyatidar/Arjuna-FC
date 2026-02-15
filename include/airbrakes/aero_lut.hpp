@@ -21,7 +21,7 @@ struct DragLUT {
     466.62f, 632.95f, 809.54f, 1005.20f, 1137.94f, 1287.11f, 1429.10f, 1456.74f
   };
 
-  static constexpr float CD_TABLE[N] = {
+  static constexpr float CD_TABLE[N] = { 
       0.60f, 0.58f, 0.56f, 0.55f, 0.54f, 0.53f, 0.52f, 0.58f, 
       0.65f, 0.72f, 0.78f, 0.70f, 0.62f, 0.55f, 0.50f, 0.48f 
   };

@@ -1,6 +1,4 @@
-#ifndef CONFIG_H
-#define CONFIG_H
-
+#pragma once
 #include "pico/stdlib.h"
 
 // =========================================================
@@ -53,8 +51,8 @@
 // =========================================================
 // SENSOR CALIBRATION
 // =========================================================
-#define MPX_OFFSET_V    0.20f       // 5.0V * 0.04
-#define MPX_SCALE_FACTOR 22222.22f  // 1 / (0.009 * 5.0) * 1000
+#define MPX_OFFSET_V    0.2f       
+#define MPX_SCALE_FACTOR 22222.22f
 
 // =========================================================
 // TIMING
@@ -85,5 +83,3 @@
   #define DEBUG_PRINTLN(x)
   #define DEBUG_PRINTF(...)
 #endif
-
-#endif // CONFIG_H
