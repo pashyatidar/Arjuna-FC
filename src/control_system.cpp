@@ -1,6 +1,6 @@
-#include "control_system.h"
-#include "LUT.h"           
+#include "control_system.h"    
 #include "physics_utils.h" 
+#include "airbrakes/aero_lut.hpp"
 namespace ab { class AirbrakesController; }
 
 // Rocket Constants
@@ -13,6 +13,7 @@ void ControlSystem::begin() {
     // If your EKF needs drag, we should update it to call LUT::get_drag_coefficient() internally.
     ekf.init();
     ekf.setInitialState(0.0f, 0.0f, 0.0f); 
+    ekf.setLUT(ab::DragLUT::DRAG_BP, ab::DragLUT::CD_TABLE, ab::DragLUT::N);
 
     // 2. Initialize Controller Configuration
     static ab::ControllerConfig cfg{};
@@ -61,9 +62,10 @@ void ControlSystem::update(float acc_z_earth, float baro_alt, float dt, int stat
     // The EKF needs to know if it should be integrating (Flight=1) or Static (Ground=0)
     // Assuming State 2 (Boost) through State 6 (Main) are "Flight"
     int ekf_mode = (state_id >= 2 && state_id <= 6) ? 1 : 0;
+    float ekf_acc_input = acc_z_earth + Physics::G_EARTH;
 
     // --- FIX B: Pass 4 Arguments to step() ---
-    ekf.step(ekf_mode, baro_alt, acc_z_earth, dt);
+    ekf.step(ekf_mode, baro_alt, ekf_acc_input, dt);
 
     // Save state for logging
     estimated_h = ekf.X.x0; // Position
@@ -80,7 +82,7 @@ void ControlSystem::update(float acc_z_earth, float baro_alt, float dt, int stat
         
         // Physics Calcs
         float mach = v_current / 340.0f; 
-        float Cd = LUT::get_drag_coefficient(mach);
+        float Cd = ab::DragLUT::interp_1d_clip(mach, ab::DragLUT::DRAG_BP, ab::DragLUT::CD_TABLE);
         float rho = Physics::get_air_density(h_current); // This now works!
 
         ab::EstimatorInput in{};

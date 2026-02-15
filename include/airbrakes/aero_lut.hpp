@@ -21,6 +21,11 @@ struct DragLUT {
     466.62f, 632.95f, 809.54f, 1005.20f, 1137.94f, 1287.11f, 1429.10f, 1456.74f
   };
 
+  static constexpr float CD_TABLE[N] = {
+      0.60f, 0.58f, 0.56f, 0.55f, 0.54f, 0.53f, 0.52f, 0.58f, 
+      0.65f, 0.72f, 0.78f, 0.70f, 0.62f, 0.55f, 0.50f, 0.48f 
+  };
+
   // Delta drag force table at full extension (N)
   static constexpr float DELTA_DRAG_TABLE[N] = {
     0.00f, 3.9863f, 13.9077f, 31.2061f, 46.1151f, 77.2721f, 103.3436f, 168.1506f,
@@ -107,6 +112,7 @@ struct DragLUT {
 // out-of-class definitions for constexpr arrays
 constexpr float DragLUT::DRAG_BP[DragLUT::N];
 constexpr float DragLUT::DRAG_TABLE[DragLUT::N];
+constexpr float DragLUT::CD_TABLE[DragLUT::N];
 constexpr float DragLUT::DELTA_DRAG_TABLE[DragLUT::N];
 
 } // namespace ab
