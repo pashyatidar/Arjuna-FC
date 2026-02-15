@@ -72,6 +72,22 @@
 #define MAIN_DEPLOY_ALT_M   457.0f
 
 // =========================================================
+// CONTINUITY CHECK SETTINGS
+// =========================================================
+#define CONT_DROGUE_ENABLE_PIN 19
+#define CONT_MAIN_ENABLE_PIN   20
+#define CONT_DROGUE_ADC_PIN_GPIO 40  // ADC1
+#define CONT_MAIN_ADC_PIN_GPIO   41  // ADC2
+
+// ADC Channels for RP2040 (GPIO 26=0, 27=1, 28=2)
+#define ADC_CHAN_DROGUE     0
+#define ADC_CHAN_MAIN       1
+
+// Threshold from your reference code (Adjust if 12-bit vs 10-bit)
+// Reference used analogReadResolution(12) -> 0..4095. Threshold 300.
+#define CONT_THRESHOLD      300
+
+// =========================================================
 // DEBUG MACROS
 // =========================================================
 #ifdef DEBUG_MODE

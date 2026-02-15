@@ -64,6 +64,15 @@ RocketState FlightCore::update(float dt,
     // Calculate TAS
     airspeed_tas = Physics::calculate_tas(mach_number, a_sound);
 
+    static uint32_t last_cont_check = 0;
+    static uint8_t cont_drogue = 0;
+    static uint8_t cont_main = 0;
+
+    if (millis() - last_cont_check > 1000) {
+        read_continuity(&cont_drogue, &cont_main);
+        last_cont_check = millis();
+    }
+
     // 5. Actuation
     int servo_angle = (int)(sys.servo_cmd * 90.0f);
     airbrakeServo.write(servo_angle);
@@ -91,6 +100,9 @@ RocketState FlightCore::update(float dt,
     state.pressure_pa      = pressure_pa;
     state.temp_c           = temp_c;
     state.diff_pressure_pa = pitot_pa;
+
+    state.drogue_continuity = cont_drogue;
+    state.main_continuity   = cont_main;
 
     state.gps_lat  = gps_now.lat;
     state.gps_lon  = gps_now.lon;

@@ -16,3 +16,6 @@ void write_i2c_reg(uint8_t addr, uint8_t reg, uint8_t val) ;
 void sensors_set_low_power();
 void sensors_set_flight_mode();
 void read_dps368_data(float* pressure_pa, float* temp_celsius);
+
+void continuity_init();
+void read_continuity(uint8_t* drogue_status, uint8_t* main_status);

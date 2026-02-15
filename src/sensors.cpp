@@ -4,6 +4,7 @@
 #include <SPI.h>
 #include <Adafruit_LSM9DS1.h>
 #include <Adafruit_DPS310.h>
+#include <hardware/adc.h>
 
 static Adafruit_LSM9DS1 lsm = Adafruit_LSM9DS1();
 static Adafruit_DPS310 dps;
@@ -183,4 +184,48 @@ void read_dps368_data(float* pressure_pa, float* temp_celsius) {
         *pressure_pa = pressure_event.pressure * 100.0f;
         *temp_celsius = temp_event.temperature;
     }
+}
+void continuity_init() {
+    // Setup Drive Pin
+    pinMode(CONT_DROGUE_ENABLE_PIN, OUTPUT);
+    digitalWrite(CONT_DROGUE_ENABLE_PIN, LOW); // Default OFF
+    
+    pinMode(CONT_MAIN_ENABLE_PIN, OUTPUT);
+    digitalWrite(CONT_MAIN_ENABLE_PIN, LOW);   // Default OFF
+
+    // Setup ADC Pins
+    adc_gpio_init(CONT_DROGUE_ADC_PIN_GPIO);
+    adc_gpio_init(CONT_MAIN_ADC_PIN_GPIO);
+    
+    DEBUG_PRINTLN("[SENSORS] Continuity Monitor Initialized");
+}
+
+void read_continuity(uint8_t* drogue_status, uint8_t* main_status) {
+    // --- CHECK DROGUE ---
+    // 1. Turn ON Drive
+    digitalWrite(CONT_DROGUE_ENABLE_PIN, HIGH);
+    delayMicroseconds(200); // Stabilize
+    
+    // 2. Read ADC0
+    adc_select_input(ADC_CHAN_DROGUE);
+    uint16_t val_drogue = adc_read();
+    
+    // 3. Turn OFF Drive
+    digitalWrite(CONT_DROGUE_ENABLE_PIN, LOW);
+
+    // --- CHECK MAIN ---
+    // 4. Turn ON Drive
+    digitalWrite(CONT_MAIN_ENABLE_PIN, HIGH);
+    delayMicroseconds(200); // Stabilize
+    
+    // 5. Read ADC1
+    adc_select_input(ADC_CHAN_MAIN);
+    uint16_t val_main = adc_read();
+    
+    // 6. Turn OFF Drive
+    digitalWrite(CONT_MAIN_ENABLE_PIN, LOW);
+
+    // --- DETERMINE STATUS ---
+    *drogue_status = (val_drogue > CONT_THRESHOLD) ? 1 : 0;
+    *main_status   = (val_main   > CONT_THRESHOLD) ? 1 : 0;
 }

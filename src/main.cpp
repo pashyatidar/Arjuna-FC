@@ -78,6 +78,7 @@ void setup() {
     buffer_manager_init(); // Internally inits buffer spinlock
     
     sensors_init();
+    continuity_init();
     gps_init();
     state_machine_init();
     

@@ -25,25 +25,29 @@ struct __attribute__((packed)) RocketState {
     uint8_t  fsm_state;
 
     // --- Control System Data ---
-    float altitude;          // Filtered Altitude (m)
-    float velocity;          // Filtered Vertical Velocity (m/s)
-    float acc_z_earth_frame; // True Vertical Acceleration (m/s^2, Gravity Removed)
-    float airbrake_extension;// Servo Position (0.0 - 1.0)
+    float altitude;          
+    float velocity;          
+    float acc_z_earth_frame; 
+    float airbrake_extension;
 
-    // --- Physics Data (NEW) ---
-    float mach_number;       // Mach Number
-    float airspeed_tas;      // True Airspeed (m/s)
-    float tilt_angle_deg;    // Deviation from Vertical
+    // --- Physics Data ---
+    float mach_number;       
+    float airspeed_tas;      
+    float tilt_angle_deg;    
 
     // --- Raw Sensors ---
-    float ax_body, ay_body, az_body; // m/s^2
-    float gx_deg, gy_deg, gz_deg;    // deg/s
-    float mx_ut, my_ut, mz_ut;       // uT
+    float ax_body, ay_body, az_body; 
+    float gx_deg, gy_deg, gz_deg;    
+    float mx_ut, my_ut, mz_ut;       
 
     // --- Environment ---
     float pressure_pa;
     float temp_c;
-    float diff_pressure_pa; // Pitot
+    float diff_pressure_pa; 
+
+    // --- CONTINUITY STATUS (NEW) ---
+    uint8_t drogue_continuity; // 1 = OK, 0 = OPEN
+    uint8_t main_continuity;   // 1 = OK, 0 = OPEN
 
     // --- GPS ---
     int32_t  gps_lat;
