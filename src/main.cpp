@@ -14,7 +14,7 @@
 #include "state_machine.h"
 #include "dma_manager.h"
 
-#define PIN_SERVO 15
+#define PIN_SERVO 2
 
 // --- Global Instances ---
 FlightCore flight;             // Encapsulates Control, Orientation, and Physics

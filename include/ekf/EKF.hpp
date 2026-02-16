@@ -38,8 +38,8 @@ struct EKF3 {
   float area_m2    = 0.0f;        // computed in init()
 
   // Masses
-  float m_boost_kg = 39.456f;
-  float m_coast_kg = 29.456f;
+  float m_boost_kg = 44.47f;
+  float m_coast_kg = 33.64f;
 
   // Covariance base factor (from your data)
   float cov = 114.419f;
@@ -114,53 +114,30 @@ struct EKF3 {
   //  dt_s:       time step
   // Returns: estimated velocity (m/s)
   // -----------------------------
-  float step(int state_flag, float altitude_m, float accY_mps2, float dt_s) {
+  float step(int state_flag, float altitude_m, float accY_mps2, float dt_s, float t_boost) {
     if (dt_s <= 0.0f) {
-      // No time advanced: just do measurement update
       update(altitude_m);
       return X.x1;
     }
 
-    // Atmos + sound-speed model (same as your code)
-    const float sound = 340.3f - 0.003f * altitude_m; // m/s
-
-    // Guard: avoid division by tiny sound speed
+    const float sound = 340.3f - 0.003f * altitude_m;
     const float sound_safe = (sound > 1.0f) ? sound : 1.0f;
-
-    // Density model used in your python:
-    // rho = 1.225*((1-0.0065*h/288.15)^((g/(287.058*0.0065))-1))
     const float rho = densityISA(altitude_m);
-
-    // Input u = (acc - g)
     const float u = (accY_mps2 - g);
-
-    // Mach from current velocity estimate (like your code)
     const float mach = X.x1 / sound_safe;
-
-    // Cd from LUT (linear interp)
     const float Cd = lookupCd(mach);
 
-    // Choose mass + Q scaling based on state
-    float m = m_coast_kg;
-    float cov_scale = 1.0f;
-    if (state_flag == 1) {
-      m = m_boost_kg;
-      cov_scale = launch_scale;
-    } else if (state_flag == 2) {
-      m = m_coast_kg;
-      cov_scale = coast_scale;
-    } else {
-      m = m_coast_kg;
-      cov_scale = 1.0f;
-    }
-    // k = rho*Cd*Area/(2*m)
-    const float k = (rho * Cd * area_m2) / (2.0f * m);
+    // 2. Determine base mass and Q scale
+    float m_base = (state_flag == 1) ? get_dynamic_mass(t_boost) : m_coast_kg;
+    float cov_scale = (state_flag == 1) ? launch_scale : (state_flag == 2 ? coast_scale : 1.0f);
 
-    // Update Q for this dt (same structure as your python Q)
+    // 3. Dynamic ballistic coefficient calculation
+    const float k = (rho * Cd * area_m2) / (2.0f * m_base);
+
     Q = makeQ(dt_s, cov_scale);
 
-    // EKF predict + update
-    predict(u, k, dt_s);
+    // 4. Pass t_boost to predict
+    predict(u, k, dt_s, t_boost); 
     update(altitude_m);
 
     return X.x1;
@@ -266,14 +243,20 @@ private:
   // X = f(X)
   // P = F P F^T + Q
   // -----------------------------
-  void predict(float u, float k, float dt) {
-    // Predict state
+  // Function logic is correct
+  inline float get_dynamic_mass(float t_boost) {
+    if (t_boost <= 0.0f) return m_boost_kg;
+    if (t_boost >= 4.0f) return m_coast_kg;
+
+    float m_dynamic = (0.0196336f * t_boost * t_boost) + (-2.85696f * t_boost) + 44.6794f;
+    return (m_dynamic < m_coast_kg) ? m_coast_kg : m_dynamic;
+  }
+
+  void predict(float u, float k, float dt, float t_boost) {
+    // Note: 'k' already contains the dynamic mass effect from the step() calculation
     X = fstate(X, u, k, dt);
 
-    // Use Jacobian at predicted state (same pattern you used)
     const Mat3 F = F_jac(X, k, dt);
-
-    // Compute P = F*P*F^T + Q
     const Mat3 FP  = mul(F, P);
     const Mat3 FPFt = mul(FP, transpose(F));
     P = add(FPFt, Q);

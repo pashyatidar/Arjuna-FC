@@ -7,28 +7,31 @@
 namespace ab {
 
 struct DragLUT {
-  static constexpr int N = 16;
+  static constexpr int N = 23;
 
   // --- [CHANGED] Constants for Geometry ---
   // A0: Reference area for the airbrakes (m^2 per "u")
-  static constexpr float A0 = 0.0033f; 
+  static constexpr float A0 = 0.0020f; 
   
   // A_REF: Reference area for the rocket body (m^2)
   // Derived from previous LUT: F ~ 109N @ Mach 0.4 (SL) -> A_ref ~ 0.0177 m^2 (~150mm dia)
   // [USER: VERIFY THIS VALUE FOR YOUR AIRFRAME]
-  static constexpr float A_REF = 0.0177f; 
+  static constexpr float A_REF = 0.0176f; 
 
   // --- Breakpoints (Kept as requested) ---
   static constexpr float DRAG_BP[N] = {
-    0.00f, 0.10f, 0.20f, 0.32f, 0.40f, 0.51f, 0.59f, 0.72f,
-    0.79f, 0.90f, 1.00f, 1.10f, 1.20f, 1.31f, 1.40f, 1.43f
+    0.00, 0.05, 0.10, 0.15, 0.20, 0.25, 0.30, 0.35,
+    0.40, 0.45, 0.50, 0.55, 0.60, 0.65, 0.70, 0.75, 
+    0.80, 0.85, 0.90, 0.95, 1.00, 1.05, 1.10
   };
 
   // --- Cd Table (Kept for Baseline Cd0 lookup) ---
   // Replaces the raw Force table with the Coefficient of Drag
   static constexpr float CD_TABLE[N] = { 
-      0.60f, 0.58f, 0.56f, 0.55f, 0.54f, 0.53f, 0.52f, 0.58f, 
-      0.65f, 0.72f, 0.78f, 0.70f, 0.62f, 0.55f, 0.50f, 0.48f 
+    1.38, 0.501, 0.502, 0.504, 0.507, 0.509, 0.513,
+    0.517, 0.522, 0.528, 0.534, 0.541, 0.549, 0.557,
+    0.566, 0.575, 0.586, 0.597, 0.608, 0.616, 0.625, 
+    0.664, 0.664
   };
 
   // --- [REMOVED] DRAG_TABLE and DELTA_DRAG_TABLE --- 
@@ -116,7 +119,7 @@ struct DragLUT {
     
     // Note: The python snippet implies dCd is a coefficient multiplier for the Area A_u
     // F_delta_mag = q * A_u * dCd
-    float F_delta_mag = q * A_u * dCd;
+    float F_delta_mag = 2 * q * A_u * dCd;
 
     // 5. Total Force Magnitude
     float F_mag = F_wo_mag + F_delta_mag;

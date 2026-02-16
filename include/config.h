@@ -1,95 +1,72 @@
 #pragma once
 #include "pico/stdlib.h"
 
-// =========================================================
-// DEBUG MODE (Comment out for flight mode)
-// =========================================================
-#define DEBUG_MODE  // Enables Serial printing
+#define DEBUG_MODE 
 
-// =========================================================
-// RP2350 PINOUT CONFIGURATION
-// =========================================================
-
-// I2C0: LSM9DS1 IMU (9-DOF)
-#define I2C0_SDA_PIN        20
-#define I2C0_SCL_PIN        21
+// LSM9DS1 IMU
+#define I2C0_SDA_PIN        0
+#define I2C0_SCL_PIN        1
 #define I2C0_FREQ_HZ        400000
-#define LSM9DS1_I2C_ADDR    0x6A 
+#define LSM9DS1_I2C_ADDR    0x6A
 
-// SPI0: DPS310 BAROMETER
-#define SPI0_MISO_PIN       16
-#define SPI0_MOSI_PIN       19
-#define SPI0_SCK_PIN        18
-#define SPI0_CS_PIN         17
+// SPI0: 
+#define SPI0_MISO_PIN       24
+#define SPI0_MOSI_PIN       27
+#define SPI0_SCK_PIN        26
+#define SPI0_CS_PIN         25
 
 // SPI1: SD CARD
-#define SD_MISO_PIN         8
-#define SD_MOSI_PIN         11
-#define SD_SCK_PIN          10
-#define SD_CS_PIN           9
+#define SD_MISO_PIN         32
+#define SD_MOSI_PIN         35
+#define SD_SCK_PIN          34
+#define SD_CS_PIN           33
 
-// UART0: U-BLOX NEO-M9N GPS (UBX Binary @ 115200)
-#define UART0_TX_PIN        0
-#define UART0_RX_PIN        1
+// UART0: U-BLOX NEO-M9N GPS
+#define UART0_TX_PIN        9
+#define UART0_RX_PIN        8
 #define UART0_BAUD          115200 
 
 // UART1: RYLR993 LORA TELEMETRY
-// Note: RYLR993 connects via UART. ensure module is configured 
-// to match this baud rate using AT+IPR=115200
-#define UART1_TX_PIN        4
-#define UART1_RX_PIN        5
+#define UART1_TX_PIN        28
+#define UART1_RX_PIN        29
 #define UART1_BAUD          9600 
 
-// ADC: WURTH DIFFERENTIAL PRESSURE
+// ADC: MPX Pressure Sensor
 #define ADC_DIFFPRESS_PIN   26  // GPIO 26 (ADC0)
 #define ADC_CHANNEL_PDUS    0
 
 // PYRO CHANNELS
-#define PYRO_DROGUE_PIN     14
-#define PYRO_MAIN_PIN       15
+#define PYRO_DROGUE_PIN     4
+#define PYRO_MAIN_PIN       5
 
-// =========================================================
-// SENSOR CALIBRATION
-// =========================================================
+// Sensor Calibration Constants
 #define MPX_OFFSET_V    0.2f       
 #define MPX_SCALE_FACTOR 22222.22f
 
-// =========================================================
-// TIMING
-// =========================================================
+// Thresholds
 #define SENSOR_ISR_FREQ_HZ  150
 #define TELEMETRY_RATE_HZ   10
 
-// =========================================================
-// BUFFER SIZES
-// =========================================================
+// Buffer Sizes
 #define SD_BUFFER_SIZE      128  // Packets
 
-// =========================================================
-// FLIGHT PARAMETERS
-// =========================================================
+// Physical Constants
 #define SEA_LEVEL_PRESSURE  101325.0f
 #define MAIN_DEPLOY_ALT_M   457.0f
 
-// =========================================================
-// CONTINUITY CHECK SETTINGS
-// =========================================================
+// Continuity GPIO
 #define CONT_DROGUE_ENABLE_PIN 19
 #define CONT_MAIN_ENABLE_PIN   20
 #define CONT_DROGUE_ADC_PIN_GPIO 40  // ADC1
 #define CONT_MAIN_ADC_PIN_GPIO   41  // ADC2
 
-// ADC Channels for RP2040 (GPIO 26=0, 27=1, 28=2)
+// Continuity ADC Channels
 #define ADC_CHAN_DROGUE     0
 #define ADC_CHAN_MAIN       1
 
-// Threshold from your reference code (Adjust if 12-bit vs 10-bit)
-// Reference used analogReadResolution(12) -> 0..4095. Threshold 300.
 #define CONT_THRESHOLD      300
 
-// =========================================================
-// DEBUG MACROS
-// =========================================================
+// Debug Macros
 #ifdef DEBUG_MODE
   #define DEBUG_PRINT(x)       Serial.print(x)
   #define DEBUG_PRINTLN(x)     Serial.println(x)

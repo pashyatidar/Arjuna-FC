@@ -2,10 +2,11 @@
 #include "physics_utils.h" 
 #include "airbrakes/atmosphere.hpp"
 #include "airbrakes/aero_lut.hpp"
+#include <Arduino.h>
 
 // Rocket Constants
-static const float MASS_KG = 8.0f;    // Mass after burnout    
-static const float TARGET_APOGEE = 3100.0f; 
+static const float MASS_KG = 33.64f;    // Mass after burnout    
+static const float TARGET_APOGEE = 3048.0f; 
 
 // Utility function for Control configuration
 void ControlSystem::begin() {
@@ -54,17 +55,23 @@ void ControlSystem::begin() {
 
 void ControlSystem::update(float acc_z_earth, float baro_alt, float dt, int state_id) {
     
-    // 1. EKF Step
-    int ekf_mode = 0; // Default (States 0, 5, 6, 7)
+    int ekf_mode = 0;
+    if (state_id == 2) ekf_mode = 1;      // BOOST
+    else if (state_id >= 3) ekf_mode = 2; // COAST
 
-    if (state_id == 1) { 
-        ekf_mode = 1; // STATE_BOOST
-    } 
-    else if (state_id >= 2 && state_id <= 4) {
-        ekf_mode = 2; // STATE_COAST_HIGH, MID, LOW
+    // 2. Track time since boost for the dynamic mass model
+    static uint32_t boost_start_ms = 0;
+    float t_boost = 0.0f;
+
+    if (state_id == 2) { // Just entered or in BOOST
+        if (boost_start_ms == 0) boost_start_ms = millis();
+        t_boost = (float)(millis() - boost_start_ms) / 1000.0f;
+    } else if (state_id > 2) {
+        // If we are in coast, t_boost is effectively > 4s, 
+        // the EKF logic will handle the clipping to dry mass.
+        t_boost = (float)(millis() - boost_start_ms) / 1000.0f;
     }
-    float ekf_acc_input = acc_z_earth + Physics::G_EARTH; // Add gravity back
-    ekf.step(ekf_mode, baro_alt, ekf_acc_input, dt);
+    ekf.step(ekf_mode, baro_alt, acc_z_earth, dt, t_boost);
 
     estimated_h = ekf.X.x0;
     estimated_v = ekf.X.x1;

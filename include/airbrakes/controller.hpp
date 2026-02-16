@@ -12,7 +12,7 @@
 namespace ab {
 
 struct ControllerConfig {
-  float target_apogee_m = 9300.0f;
+  float target_apogee_m = 3048.0f; // 10,000 ft default
 
   // Trim settings
   float k_trim = 0.3f;
