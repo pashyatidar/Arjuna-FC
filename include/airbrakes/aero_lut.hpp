@@ -1,43 +1,44 @@
 #pragma once
 #include <cmath>
 #include <cstdint>
-#include "types.hpp"   // for clampf
+#include <algorithm> // for std::max
+#include "types.hpp" // for clampf
 
 namespace ab {
 
-// --- LUT data (exactly from Python) ---
 struct DragLUT {
   static constexpr int N = 16;
 
-  // Breakpoints
+  // --- [CHANGED] Constants for Geometry ---
+  // A0: Reference area for the airbrakes (m^2 per "u")
+  static constexpr float A0 = 0.0033f; 
+  
+  // A_REF: Reference area for the rocket body (m^2)
+  // Derived from previous LUT: F ~ 109N @ Mach 0.4 (SL) -> A_ref ~ 0.0177 m^2 (~150mm dia)
+  // [USER: VERIFY THIS VALUE FOR YOUR AIRFRAME]
+  static constexpr float A_REF = 0.0177f; 
+
+  // --- Breakpoints (Kept as requested) ---
   static constexpr float DRAG_BP[N] = {
     0.00f, 0.10f, 0.20f, 0.32f, 0.40f, 0.51f, 0.59f, 0.72f,
     0.79f, 0.90f, 1.00f, 1.10f, 1.20f, 1.31f, 1.40f, 1.43f
   };
 
-  // Base drag force table (N)
-  static constexpr float DRAG_TABLE[N] = {
-    0.00f, 8.38f, 28.31f, 66.57f, 109.25f, 177.49f, 246.10f, 371.85f,
-    466.62f, 632.95f, 809.54f, 1005.20f, 1137.94f, 1287.11f, 1429.10f, 1456.74f
-  };
-
+  // --- Cd Table (Kept for Baseline Cd0 lookup) ---
+  // Replaces the raw Force table with the Coefficient of Drag
   static constexpr float CD_TABLE[N] = { 
       0.60f, 0.58f, 0.56f, 0.55f, 0.54f, 0.53f, 0.52f, 0.58f, 
       0.65f, 0.72f, 0.78f, 0.70f, 0.62f, 0.55f, 0.50f, 0.48f 
   };
 
-  // Delta drag force table at full extension (N)
-  static constexpr float DELTA_DRAG_TABLE[N] = {
-    0.00f, 3.9863f, 13.9077f, 31.2061f, 46.1151f, 77.2721f, 103.3436f, 168.1506f,
-    215.4935f, 303.5704f, 374.7430f, 495.5743f, 614.0565f, 721.6130f, 802.0978f, 821.3397f
-  };
+  // --- [REMOVED] DRAG_TABLE and DELTA_DRAG_TABLE --- 
+  // (Logic replaced by dynamic calculation below)
 
-  // Clip + linear interpolation exactly like interp_1d_clip + np.interp
+  // --- Helper: Linear Interpolation ---
   static inline float interp_1d_clip(float x, const float* bp, const float* table) {
     if (x <= bp[0]) return table[0];
     if (x >= bp[N - 1]) return table[N - 1];
 
-    // Find segment [i, i+1] such that bp[i] <= x < bp[i+1]
     int i = 0;
     for (; i < N - 1; ++i) {
       if (x < bp[i + 1]) break;
@@ -52,36 +53,75 @@ struct DragLUT {
     return y0 + t * (y1 - y0);
   }
 
-  static inline float drag_lut(float mach) {
-    return interp_1d_clip(mach, DRAG_BP, DRAG_TABLE);
+  // --- [CHANGED] Get Baseline Cd0 ---
+  static inline float get_cd0(float mach) {
+    return interp_1d_clip(mach, DRAG_BP, CD_TABLE);
   }
 
-  static inline float delta_drag_lut(float mach) {
-    return interp_1d_clip(mach, DRAG_BP, DELTA_DRAG_TABLE);
+  // --- [NEW] Calculate Delta Cd based on Mach and Extension (u) ---
+  // Implements the polynomial from your Python snippet
+  static inline float cd_delta(float mach, float u) {
+    // Clamp u to [0,1]
+    float u_clamped = (u < 0.0f) ? 0.0f : (u > 1.0f ? 1.0f : u);
+    
+    float Ma = mach;
+    float Ma2 = Ma * Ma;
+    float Ma3 = Ma2 * Ma;
+    float u2 = u_clamped * u_clamped;
+    float u3 = u2 * u_clamped;
+
+    return (
+        9.6187f  * Ma * u_clamped
+      - 19.0139f * Ma2 * u_clamped
+      + 1.1245f  * Ma * u2
+      + 10.2736f * Ma3 * u_clamped
+      + 3.7661f  * Ma2 * u2
+      - 3.0457f  * Ma * u3
+    );
   }
 
-  // Matches Python drag_subsystem():
-  // Returns: mach, F_drag_signed (N), Dm_wo, Dm_only
+  // --- [UPDATED] Drag Subsystem Physics ---
+  // Now accepts 'rho' (air density) and calculates Forces dynamically
   static inline void drag_subsystem(
       float v_mps,
       float u_with_lag,
       float mass_kg,
       float a_sound,
+      float rho,       // [ADDED] Required for dynamic pressure q
       float& mach_out,
       float& F_drag_out,
       float& Dm_wo_out,
       float& Dm_only_out
   ) {
-    // mach = abs(v)/a_sound
+    // 1. Calculate Mach
     const float v_abs = std::fabs(v_mps);
-    const float mach = (a_sound > 1e-6f) ? (v_abs / a_sound) : 0.0f;
+    // Avoid division by zero
+    const float a_safe = (a_sound > 1e-6f) ? a_sound : 340.0f; 
+    const float mach = v_abs / a_safe;
 
-    const float F_wo    = drag_lut(mach);        // N
-    const float F_delta = delta_drag_lut(mach);  // N at full extension
+    // 2. Dynamic Pressure q = 0.5 * rho * v^2
+    const float q = 0.5f * rho * v_mps * v_mps;
 
-    const float u = clampf(u_with_lag, 0.0f, 1.0f);
-    const float F_mag = F_wo + u * F_delta;
+    // 3. Baseline Drag (No Brakes)
+    // F_wo = q * Aref * Cd0
+    float Cd0 = get_cd0(mach);
+    float F_wo_mag = q * A_REF * Cd0;
 
+    // 4. Delta Drag from Brakes
+    // dCd = poly(Ma, u)
+    // F_delta = q * (A0 * u) * dCd  <-- Note: Formula uses Area scaling A0*u
+    float u = (u_with_lag < 0.0f) ? 0.0f : (u_with_lag > 1.0f ? 1.0f : u_with_lag);
+    float dCd = cd_delta(mach, u);
+    float A_u = A0 * u;
+    
+    // Note: The python snippet implies dCd is a coefficient multiplier for the Area A_u
+    // F_delta_mag = q * A_u * dCd
+    float F_delta_mag = q * A_u * dCd;
+
+    // 5. Total Force Magnitude
+    float F_mag = F_wo_mag + F_delta_mag;
+
+    // 6. Apply Sign (Drag opposes velocity)
     float F_drag = 0.0f;
     float sgn = 0.0f;
 
@@ -96,12 +136,13 @@ struct DragLUT {
       sgn = 0.0f;
     }
 
-    // Dm_wo  = -(sgn * F_wo) / m
-    // Dm_only= -(sgn * F_delta) / m
+    // 7. Calculate Decelerations (F=ma -> a=F/m)
     const float inv_m = (mass_kg > 1e-6f) ? (1.0f / mass_kg) : 0.0f;
-    const float Dm_wo   = -(sgn * F_wo) * inv_m;
-    const float Dm_only = -(sgn * F_delta) * inv_m;
+    
+    float Dm_wo   = -(sgn * F_wo_mag) * inv_m;
+    float Dm_only = -(sgn * F_delta_mag) * inv_m;
 
+    // 8. Output
     mach_out = mach;
     F_drag_out = F_drag;
     Dm_wo_out = Dm_wo;
@@ -109,10 +150,9 @@ struct DragLUT {
   }
 };
 
-// out-of-class definitions for constexpr arrays
+// Out-of-class definitions
 constexpr float DragLUT::DRAG_BP[DragLUT::N];
-constexpr float DragLUT::DRAG_TABLE[DragLUT::N];
 constexpr float DragLUT::CD_TABLE[DragLUT::N];
-constexpr float DragLUT::DELTA_DRAG_TABLE[DragLUT::N];
+// Removed DRAG_TABLE / DELTA_DRAG_TABLE definitions
 
 } // namespace ab

@@ -14,6 +14,7 @@ struct EstimatorInput {
   // (h, v) is enough for this controller stack.
   float h_m;
   float v_mps;
+  float rho_kgm3;
 
   // Optional (if you have it):
   float a_mps2;     // vertical accel (m/s^2)

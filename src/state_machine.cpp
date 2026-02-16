@@ -19,13 +19,13 @@ static float last_pressure = 0.0f;
 
 // --- THRESHOLDS (Samples @ 150Hz) ---
 // 150 samples = 1 second
-const uint32_t THRESH_BOOST      = 15;  // 0.1s
-const uint32_t THRESH_BURNOUT    = 20;  // 0.13s
-const uint32_t THRESH_MACH_HIGH  = 10;  
+const uint32_t THRESH_BOOST      = 5;  // 0.1s
+const uint32_t THRESH_MACH_HIGH  = 5;  // 0.13s
+const uint32_t THRESH_MACH_LOW   = 10;  
 const uint32_t THRESH_MACH_MID   = 10;  
 const uint32_t THRESH_APOGEE     = 10;  
-const uint32_t THRESH_MAIN       = 15;  
-const uint32_t THRESH_LANDING    = 300; 
+const uint32_t THRESH_MAIN       = 5;  
+const uint32_t THRESH_LANDING    = 20; 
 
 void save_state_recovery() {
     RecoveryData data;
@@ -146,7 +146,7 @@ void state_machine_update(RocketState* state) {
                 event_counter = 0;
             }
 
-            if (event_counter >= THRESH_BURNOUT) {
+            if (event_counter >= THRESH_MACH_HIGH) {
                 current_state = STATE_COAST_HIGH_MACH;
                 event_counter = 0;
                 sd_log_event("MECO");
@@ -156,13 +156,13 @@ void state_machine_update(RocketState* state) {
         // 3. COAST_HIGH -> COAST_MID
         case STATE_COAST_HIGH_MACH:
             // "if mach < 0.65"
-            if (current_mach < 0.65f) {
+            if (current_mach < 0.7f) {
                 event_counter++;
             } else {
                 event_counter = 0;
             }
 
-            if (event_counter >= THRESH_MACH_HIGH) {
+            if (event_counter >= THRESH_MACH_MID) {
                 current_state = STATE_COAST_MID_MACH;
                 event_counter = 0;
             }
@@ -177,7 +177,7 @@ void state_machine_update(RocketState* state) {
                 event_counter = 0;
             }
 
-            if (event_counter >= THRESH_MACH_MID) {
+            if (event_counter >= THRESH_MACH_LOW) {
                 current_state = STATE_COAST_LOW_MACH;
                 event_counter = 0;
             }

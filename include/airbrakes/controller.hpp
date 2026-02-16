@@ -14,11 +14,10 @@ namespace ab {
 struct ControllerConfig {
   float target_apogee_m = 9300.0f;
 
-  // Trim settings (same meaning as Python)
+  // Trim settings
   float k_trim = 0.3f;
-  float trim_limit = 0.3f; // max absolute trim added to u_ff
+  float trim_limit = 0.3f; 
 
-  // If you want to pick which u to use for drag linearization:
   // use_lagged_u_for_drag=true matches Python "u_with_lag".
   bool use_lagged_u_for_drag = true;
 };
@@ -71,11 +70,11 @@ struct AirbrakesController {
     // Current estimated state
     State now{in.h_m, in.v_mps};
 
-    // --- (1) Predict apogee for u=0 and u=1 (Python: pred_no, pred_full) ---
+    // --- (1) Predict apogee for u=0 and u=1 ---
     last_pred_no   = predictor.predict_apogee_m(now, 0.0f);
     last_pred_full = predictor.predict_apogee_m(now, 1.0f);
 
-    // Error uses pred_no (Python dbg.err = pred_no - target)
+    // Error uses pred_no
     last_error = last_pred_no - cfg.target_apogee_m;
 
     // --- (2) Hysteresis gating + authority ---
@@ -83,28 +82,31 @@ struct AirbrakesController {
     enabled = enabled && allow_authority;
     last_enabled = enabled;
 
-    // --- (3) Compute Dm_wo, Dm_only at current state using LUT (Python drag_subsystem) ---
+    // --- (3) Compute Drag components using LUT ---
+    // We calculate rho/a_sound locally here to ensure we have them for the drag physics
     float rho, a_sound;
     Atmosphere::isa(now.h_m, rho, a_sound);
 
     const float u_for_drag = cfg.use_lagged_u_for_drag ? actuator.y : 0.0f;
 
+    // [CHANGED] Updated to match new drag_subsystem signature
     DragLUT::drag_subsystem(
       now.v_mps,
-      u_for_drag,                    // u_with_lag equivalent
-      predictor.plant.p.mass_kg,      // same mass as plant model
+      u_for_drag,                   
+      predictor.plant.p.mass_kg,    
       a_sound,
-      last_mach,
-      last_F_drag,
-      last_Dm_wo,
-      last_Dm_only
+      rho,                          // <--- ADDED: Air Density
+      last_mach,                    // Output: Mach
+      last_F_drag,                  // Output: Total Drag Force
+      last_Dm_wo,                   // Output: Decel (Base)
+      last_Dm_only                  // Output: Decel (Brakes)
     );
 
-    // --- (4) Command law (Python: compute_control_command) ---
+    // --- (4) Command law ---
     ModelState st{};
     st.h = now.h_m;
     st.v = now.v_mps;
-    st.s = last_dbg.s; // keep continuity if you want
+    st.s = last_dbg.s; 
 
     CmdDebug dbg{};
     const float u_cmd = compute_control_command(

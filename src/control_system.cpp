@@ -88,10 +88,10 @@ void ControlSystem::update(float acc_z_earth, float baro_alt, float dt, int stat
         ab::EstimatorInput in{};
         in.h_m = h_current;
         in.v_mps = estimated_v;
+        in.rho_kgm3 = rho;
         // If EstimatorInput supports rho/mach, assign them here.
         // Otherwise silence warnings:
-        (void)rho;
-        (void)mach;
+        (void)mach; // If you don't use it, just silence the warning.
 
         ab::Command out = controller->step(in, dt, allow_control);
         servo_cmd = out.u;

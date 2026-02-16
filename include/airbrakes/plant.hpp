@@ -31,6 +31,7 @@ struct PlantModel {
       brake01,     // u_with_lag in your Python (already lagged signal)
       p.mass_kg,
       a_sound,
+      rho,
       mach,
       F_drag,
       Dm_wo,

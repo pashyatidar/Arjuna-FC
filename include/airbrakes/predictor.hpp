@@ -62,6 +62,7 @@ struct ApogeePredictor {
         brake01,
         plant.p.mass_kg,
         a_sound,
+        rho,
         mach,
         F_drag,
         Dm_wo,
