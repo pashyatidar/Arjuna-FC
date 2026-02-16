@@ -118,13 +118,18 @@ void read_imu_calibrated(float* ax, float* ay, float* az,
     
     read_imu_fast(&raw_ax, &raw_ay, &raw_az, &raw_gx, &raw_gy, &raw_gz);
 
+    // --- REMAPPING FOR VERTICAL MOUNTING ---
+    // Rocket Z (Vertical) = Sensor Y
+    // Rocket X = Sensor X
+    // Rocket Y = Sensor Z (preserving right-hand rule)
+    
+    *az = (float)raw_ay * ACCEL_SCALE; // Vertical
     *ax = (float)raw_ax * ACCEL_SCALE;
-    *ay = (float)raw_ay * ACCEL_SCALE;
-    *az = (float)raw_az * ACCEL_SCALE;
+    *ay = (float)raw_az * ACCEL_SCALE;
 
+    *gz = ((float)raw_gy - gyro_bias_y) * GYRO_SCALE; // Vertical spin
     *gx = ((float)raw_gx - gyro_bias_x) * GYRO_SCALE;
-    *gy = ((float)raw_gy - gyro_bias_y) * GYRO_SCALE;
-    *gz = ((float)raw_gz - gyro_bias_z) * GYRO_SCALE;
+    *gy = ((float)raw_gz - gyro_bias_z) * GYRO_SCALE;
 }
 
 void read_mag(int16_t* mx, int16_t* my, int16_t* mz) {
