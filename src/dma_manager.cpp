@@ -1,3 +1,8 @@
+/**
+ * @file dma_manager.cpp
+ * @brief Continuous DMA ADC capture for pitot pressure sensor.
+ */
+
 #include "dma_manager.h"
 #include "config.h"
 #include <hardware/adc.h>
@@ -11,16 +16,16 @@ void dma_adc_init() {
     adc_init();
     adc_gpio_init(ADC_DIFFPRESS_PIN);
     adc_select_input(ADC_CHANNEL_PDUS);
-    
+
     adc_fifo_setup(
-        true,    
         true,
-        1,       
-        false,   
-        false    
+        true,
+        1,
+        false,
+        false
     );
-    
-    adc_set_clkdiv(9600); 
+
+    adc_set_clkdiv(9600);
 
     dma_chan = dma_claim_unused_channel(true);
     dma_channel_config cfg = dma_channel_get_default_config(dma_chan);
@@ -35,9 +40,9 @@ void dma_adc_init() {
         dma_chan,
         &cfg,
         dma_adc_buffer,
-        &adc_hw->fifo,     
-        -1,                
-        true               
+        &adc_hw->fifo,
+        -1,
+        true
     );
 
     adc_run(true);

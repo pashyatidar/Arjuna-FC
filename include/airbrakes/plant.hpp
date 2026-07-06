@@ -1,34 +1,39 @@
 #pragma once
 #include <cmath>
 #include "types.hpp"
-#include "aero_lut.hpp"     // DragLUT::drag_subsystem(...)
-#include "atmosphere.hpp"   // Atmosphere::isa(...)
+#include "aero_lut.hpp"
+#include "atmosphere.hpp"
+
+/**
+ * @file plant.hpp
+ * @brief Vertical coast plant model with drag LUT integration.
+ */
 
 namespace ab {
 
 struct PlantParams {
-  float mass_kg;      // current mass (coast mass)
-  float g = 9.80665f; // gravity (m/s^2)
+  float mass_kg;
+  float g = 9.80665f;
 };
 
+/** @brief Euler-integrated vertical dynamics for apogee prediction. */
 struct PlantModel {
   PlantParams p;
 
   explicit PlantModel(const PlantParams& params) : p(params) {}
 
-  // Compute acceleration (vertical, up positive)
   float accel(const State& x, float brake01) const {
     float rho, a_sound;
     Atmosphere::isa(x.h_m, rho, a_sound);
 
     float mach = 0.0f;
-    float F_drag = 0.0f;   // signed (N)
-    float Dm_wo = 0.0f;    // signed accel component from base drag (m/s^2)
-    float Dm_only = 0.0f;  // signed accel component from delta drag at full extension (m/s^2)
+    float F_drag = 0.0f;
+    float Dm_wo = 0.0f;
+    float Dm_only = 0.0f;
 
     DragLUT::drag_subsystem(
       x.v_mps,
-      brake01,     // u_with_lag in your Python (already lagged signal)
+      brake01,
       p.mass_kg,
       a_sound,
       rho,
@@ -38,16 +43,12 @@ struct PlantModel {
       Dm_only
     );
 
-    // Total acceleration:
-    // a = -g + (F_drag / m)
-    // Note: F_drag is already signed by velocity direction exactly like Python.
     const float inv_m = (p.mass_kg > 1e-6f) ? (1.0f / p.mass_kg) : 0.0f;
     const float a_drag = F_drag * inv_m;
 
     return (-p.g + a_drag);
   }
 
-  // Euler integrate state (coast phase)
   void step(State& x, float brake01, float dt) const {
     const float a = accel(x, brake01);
     x.h_m   += x.v_mps * dt;
@@ -55,4 +56,4 @@ struct PlantModel {
   }
 };
 
-} // namespace ab
+}

@@ -1,3 +1,8 @@
+/**
+ * @file sensors.cpp
+ * @brief LSM9DS1 IMU, DPS310 baro, and pyro continuity drivers.
+ */
+
 #include "sensors.h"
 #include "config.h"
 #include <Wire.h>
@@ -15,8 +20,8 @@ static bool dps_ready = false;
 static float gyro_bias_x = 0, gyro_bias_y = 0, gyro_bias_z = 0;
 
 #define LSM9DS1_XG_MEMS_ADDRESS     0x6A
-#define LSM9DS1_REGISTER_CTRL_REG1_G 0x10 
-#define LSM9DS1_REGISTER_CTRL_REG6_XL 0x20 
+#define LSM9DS1_REGISTER_CTRL_REG1_G 0x10
+#define LSM9DS1_REGISTER_CTRL_REG6_XL 0x20
 #define LSM9DS1_MAG_ADDRESS         0x1C
 #define LSM9DS1_REGISTER_CTRL_REG3_M 0x22
 
@@ -30,7 +35,7 @@ bool sensors_init() {
     Wire.setSDA(I2C0_SDA_PIN);
     Wire.setSCL(I2C0_SCL_PIN);
     Wire.begin();
-    Wire.setClock(I2C0_FREQ_HZ); 
+    Wire.setClock(I2C0_FREQ_HZ);
 
     if (lsm.begin()) {
         lsm.setupAccel(Adafruit_LSM9DS1::LSM9DS1_ACCELRANGE_16G);
@@ -77,64 +82,58 @@ bool sensors_init() {
     return success;
 }
 
-void read_imu_fast(int16_t* ax, int16_t* ay, int16_t* az, 
+void read_imu_fast(int16_t* ax, int16_t* ay, int16_t* az,
                    int16_t* gx, int16_t* gy, int16_t* gz) {
     if (!lsm_ready) {
         *ax=0; *ay=0; *az=0; *gx=0; *gy=0; *gz=0; return;
     }
 
     Wire.beginTransmission(LSM9DS1_XG_MEMS_ADDRESS);
-    Wire.write(0x28); 
-    Wire.endTransmission(false); 
+    Wire.write(0x28);
+    Wire.endTransmission(false);
     if (Wire.requestFrom((uint8_t)LSM9DS1_XG_MEMS_ADDRESS, (uint8_t)6) == 6) {
         uint8_t xlo = Wire.read(); uint8_t xhi = Wire.read();
         uint8_t ylo = Wire.read(); uint8_t yhi = Wire.read();
         uint8_t zlo = Wire.read(); uint8_t zhi = Wire.read();
-        
+
         *ax = (int16_t)(xlo | (xhi << 8));
         *ay = (int16_t)(ylo | (yhi << 8));
         *az = (int16_t)(zlo | (zhi << 8));
     }
 
     Wire.beginTransmission(LSM9DS1_XG_MEMS_ADDRESS);
-    Wire.write(0x18); 
-    Wire.endTransmission(false); 
+    Wire.write(0x18);
+    Wire.endTransmission(false);
     if (Wire.requestFrom((uint8_t)LSM9DS1_XG_MEMS_ADDRESS, (uint8_t)6) == 6) {
         uint8_t xlo = Wire.read(); uint8_t xhi = Wire.read();
         uint8_t ylo = Wire.read(); uint8_t yhi = Wire.read();
         uint8_t zlo = Wire.read(); uint8_t zhi = Wire.read();
-        
+
         *gx = (int16_t)(xlo | (xhi << 8));
         *gy = (int16_t)(ylo | (yhi << 8));
         *gz = (int16_t)(zlo | (zhi << 8));
     }
 }
 
-void read_imu_calibrated(float* ax, float* ay, float* az, 
+void read_imu_calibrated(float* ax, float* ay, float* az,
                          float* gx, float* gy, float* gz) {
-    
     int16_t raw_ax, raw_ay, raw_az;
     int16_t raw_gx, raw_gy, raw_gz;
-    
+
     read_imu_fast(&raw_ax, &raw_ay, &raw_az, &raw_gx, &raw_gy, &raw_gz);
 
-    // --- REMAPPING FOR VERTICAL MOUNTING ---
-    // Rocket Z (Vertical) = Sensor Y
-    // Rocket X = Sensor X
-    // Rocket Y = Sensor Z (preserving right-hand rule)
-    
-    *az = (float)raw_ay * ACCEL_SCALE; // Vertical
+    *az = (float)raw_ay * ACCEL_SCALE;
     *ax = (float)raw_ax * ACCEL_SCALE;
     *ay = (float)raw_az * ACCEL_SCALE;
 
-    *gz = ((float)raw_gy - gyro_bias_y) * GYRO_SCALE; // Vertical spin
+    *gz = ((float)raw_gy - gyro_bias_y) * GYRO_SCALE;
     *gx = ((float)raw_gx - gyro_bias_x) * GYRO_SCALE;
     *gy = ((float)raw_gz - gyro_bias_z) * GYRO_SCALE;
 }
 
 void read_mag(int16_t* mx, int16_t* my, int16_t* mz) {
     if (!lsm_ready) { *mx=0; *my=0; *mz=0; return; }
-    
+
     sensors_event_t a, m, g, t;
     lsm.getEvent(&a, &m, &g, &t);
     *mx = (int16_t)(m.magnetic.x * 100.0f);
@@ -167,7 +166,7 @@ void sensors_set_low_power() {
 
 void sensors_set_flight_mode() {
     DEBUG_PRINTLN("[SENSORS] Entering Flight Mode...");
-    
+
     if (lsm_ready) {
         write_i2c_reg(LSM9DS1_XG_MEMS_ADDRESS, LSM9DS1_REGISTER_CTRL_REG1_G, 0x98);
         write_i2c_reg(LSM9DS1_XG_MEMS_ADDRESS, LSM9DS1_REGISTER_CTRL_REG6_XL, 0x88);
@@ -182,55 +181,45 @@ void sensors_set_flight_mode() {
 
 void read_dps368_data(float* pressure_pa, float* temp_celsius) {
     sensors_event_t temp_event, pressure_event;
-    
+
     if (dps.pressureAvailable() && dps.temperatureAvailable()) {
         dps.getEvents(&temp_event, &pressure_event);
-        
+
         *pressure_pa = pressure_event.pressure * 100.0f;
         *temp_celsius = temp_event.temperature;
     }
 }
-void continuity_init() {
-    // Setup Drive Pin
-    pinMode(CONT_DROGUE_ENABLE_PIN, OUTPUT);
-    digitalWrite(CONT_DROGUE_ENABLE_PIN, LOW); // Default OFF
-    
-    pinMode(CONT_MAIN_ENABLE_PIN, OUTPUT);
-    digitalWrite(CONT_MAIN_ENABLE_PIN, LOW);   // Default OFF
 
-    // Setup ADC Pins
+void continuity_init() {
+    pinMode(CONT_DROGUE_ENABLE_PIN, OUTPUT);
+    digitalWrite(CONT_DROGUE_ENABLE_PIN, LOW);
+
+    pinMode(CONT_MAIN_ENABLE_PIN, OUTPUT);
+    digitalWrite(CONT_MAIN_ENABLE_PIN, LOW);
+
     adc_gpio_init(CONT_DROGUE_ADC_PIN_GPIO);
     adc_gpio_init(CONT_MAIN_ADC_PIN_GPIO);
-    
+
     DEBUG_PRINTLN("[SENSORS] Continuity Monitor Initialized");
 }
 
 void read_continuity(uint8_t* drogue_status, uint8_t* main_status) {
-    // --- CHECK DROGUE ---
-    // 1. Turn ON Drive
     digitalWrite(CONT_DROGUE_ENABLE_PIN, HIGH);
-    delayMicroseconds(200); // Stabilize
-    
-    // 2. Read ADC0
+    delayMicroseconds(200);
+
     adc_select_input(ADC_CHAN_DROGUE);
     uint16_t val_drogue = adc_read();
-    
-    // 3. Turn OFF Drive
+
     digitalWrite(CONT_DROGUE_ENABLE_PIN, LOW);
 
-    // --- CHECK MAIN ---
-    // 4. Turn ON Drive
     digitalWrite(CONT_MAIN_ENABLE_PIN, HIGH);
-    delayMicroseconds(200); // Stabilize
-    
-    // 5. Read ADC1
+    delayMicroseconds(200);
+
     adc_select_input(ADC_CHAN_MAIN);
     uint16_t val_main = adc_read();
-    
-    // 6. Turn OFF Drive
+
     digitalWrite(CONT_MAIN_ENABLE_PIN, LOW);
 
-    // --- DETERMINE STATUS ---
     *drogue_status = (val_drogue > CONT_THRESHOLD) ? 1 : 0;
     *main_status   = (val_main   > CONT_THRESHOLD) ? 1 : 0;
 }

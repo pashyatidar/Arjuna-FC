@@ -1,6 +1,11 @@
+/**
+ * @file sd_logger.cpp
+ * @brief Binary flight log and text event file writer.
+ */
+
 #include "sd_logger.h"
 #include "config.h"
-#include "buffer_manager.h" 
+#include "buffer_manager.h"
 #include <SPI.h>
 #include <SD.h>
 
@@ -12,11 +17,11 @@ bool sd_logger_init() {
     SPI1.setRX(SD_MISO_PIN);
     SPI1.setTX(SD_MOSI_PIN);
     SPI1.setSCK(SD_SCK_PIN);
-    
+
     if (!SD.begin(SD_CS_PIN, SPI1)) {
         return false;
     }
-    
+
     char name[15];
     for (int i=0; i<100; i++) {
         sprintf(name, "FLT%02d.BIN", i);
@@ -27,7 +32,7 @@ bool sd_logger_init() {
             break;
         }
     }
-    
+
     sd_ok = (log_file && event_file);
     return sd_ok;
 }
@@ -35,7 +40,7 @@ bool sd_logger_init() {
 void sd_log_data(RocketState* state) {
     if (sd_ok) {
         log_file.write((uint8_t*)state, sizeof(RocketState));
-        
+
         static int sync = 0;
         if (++sync > 100) { log_file.flush(); sync=0; }
     }

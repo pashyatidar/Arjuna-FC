@@ -1,17 +1,21 @@
 #pragma once
 #include <cmath>
 
+/**
+ * @file atmosphere.hpp
+ * @brief ISA troposphere density and speed of sound.
+ */
+
 namespace ab {
 
 struct Atmosphere {
-  // Simple troposphere (up to ~11km). Good for a 9-10km rocket.
+  /** @brief Compute air density and speed of sound at altitude h (m). */
   static void isa(float h_m, float& rho, float& a_sound) {
-    // ISA constants
-    constexpr float T0 = 288.15f;      // K
-    constexpr float P0 = 101325.0f;    // Pa
-    constexpr float g0 = 9.80665f;     // m/s^2
-    constexpr float L  = 0.0065f;      // K/m
-    constexpr float R  = 287.058f;     // J/(kg*K)
+    constexpr float T0 = 288.15f;
+    constexpr float P0 = 101325.0f;
+    constexpr float g0 = 9.80665f;
+    constexpr float L  = 0.0065f;
+    constexpr float R  = 287.058f;
     constexpr float gamma = 1.4f;
 
     float h = (h_m < 0.0f) ? 0.0f : h_m;
@@ -24,4 +28,4 @@ struct Atmosphere {
   }
 };
 
-} // namespace ab
+}

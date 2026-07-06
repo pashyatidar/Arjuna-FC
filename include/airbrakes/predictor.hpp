@@ -1,22 +1,27 @@
 #pragma once
 #include "plant.hpp"
 
+/**
+ * @file predictor.hpp
+ * @brief Forward simulation for apogee prediction at fixed brake extension.
+ */
+
 namespace ab {
 
 struct PredictorParams {
-  float dt = 0.0067f;   
-  int   max_steps = 2000;   // dt*steps = max simulated time
+  float dt = 0.0067f;
+  int   max_steps = 2000;
 };
 
-// Optional debug payload (no dynamic allocation)
 struct PredictorDebug {
   float mach = 0.0f;
-  float F_drag_N = 0.0f;     // signed
-  float Dm_wo = 0.0f;        // signed accel contribution from base drag
-  float Dm_only = 0.0f;      // signed accel contribution from delta drag at full extension
-  float a_total = 0.0f;      // total accel used in integration
+  float F_drag_N = 0.0f;
+  float Dm_wo = 0.0f;
+  float Dm_only = 0.0f;
+  float a_total = 0.0f;
 };
 
+/** @brief Simulates coast trajectory to estimate peak altitude. */
 struct ApogeePredictor {
   PlantModel plant;
   PredictorParams pp;
@@ -24,7 +29,6 @@ struct ApogeePredictor {
   ApogeePredictor(const PlantParams& plant_params, const PredictorParams& pred_params)
   : plant(plant_params), pp(pred_params) {}
 
-  // Same signature as your current version
   float predict_apogee_m(const State& now, float brake01) const {
     State x = now;
     float h_max = x.h_m;
@@ -40,19 +44,15 @@ struct ApogeePredictor {
     return h_max;
   }
 
-  // Variant that also returns the last-step debug numbers (for telemetry)
   float predict_apogee_with_debug(const State& now, float brake01, PredictorDebug& dbg) const {
     State x = now;
     float h_max = x.h_m;
 
-    // We'll update dbg using the same underlying LUT each step,
-    // but only keep the *last* computed values (cheap & deterministic).
     dbg = PredictorDebug{};
 
     for (int i = 0; i < pp.max_steps; ++i) {
       if (x.v_mps <= 0.0f) break;
 
-      // --- replicate what PlantModel::accel() does, but keep intermediate debug ---
       float rho, a_sound;
       Atmosphere::isa(x.h_m, rho, a_sound);
 
@@ -73,14 +73,12 @@ struct ApogeePredictor {
       const float a_drag = F_drag * inv_m;
       const float a_total = (-plant.p.g + a_drag);
 
-      // Fill debug (last step)
       dbg.mach = mach;
       dbg.F_drag_N = F_drag;
       dbg.Dm_wo = Dm_wo;
       dbg.Dm_only = Dm_only;
       dbg.a_total = a_total;
 
-      // --- Euler integration (same as plant.step but using our computed a_total) ---
       x.h_m   += x.v_mps * pp.dt;
       x.v_mps += a_total * pp.dt;
 
@@ -92,4 +90,4 @@ struct ApogeePredictor {
   }
 };
 
-} // namespace ab
+}

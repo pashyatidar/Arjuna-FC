@@ -1,3 +1,8 @@
+/**
+ * @file buffer_manager.cpp
+ * @brief Spinlock-protected ring buffer between ISR and core 1.
+ */
+
 #include "flight_data.h"
 #include "buffer_manager.h"
 #include "hardware/sync.h"

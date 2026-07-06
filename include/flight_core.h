@@ -6,29 +6,36 @@
 #include "flight_data.h"
 #include "physics_utils.h"
 
+/**
+ * @file flight_core.h
+ * @brief Central flight logic: attitude, physics, and airbrake control.
+ */
+
+/** @brief Integrates sensors, estimation, and control at ISR rate. */
 class FlightCore {
 public:
-    // --- Subsystems ---
     ControlSystem sys;
     Orientation attitude;
     Servo airbrakeServo;
 
-    // --- Environment State ---
     float ground_pressure_pa = 101325.0f;
-    float ground_temp_k = 310.15f; // Default 37C, will calibrate
-
-    // --- Computed Flight Metrics ---
+    float ground_temp_k = 310.15f;
     float speed_of_sound = 340.0f;
     float mach_number = 0.0f;
-    float airspeed_tas = 0.0f; // True Airspeed (m/s)
+    float airspeed_tas = 0.0f;
 
-    // --- Methods ---
+    /** @brief Attach servo and initialize subsystems. */
     void begin(int servo_pin);
+
+    /** @brief Average baro samples to set ground reference pressure. */
     void calibrateGroundPressure(int samples);
 
-    // The Main Loop (Called at 150Hz from ISR)
-    RocketState update(float dt, 
-                       float ax, float ay, float az, 
+    /**
+     * @brief Run one 150 Hz control cycle.
+     * @return Populated telemetry record for logging and FSM.
+     */
+    RocketState update(float dt,
+                       float ax, float ay, float az,
                        float gx, float gy, float gz,
                        float mx, float my, float mz,
                        float pressure_pa, float temp_c,

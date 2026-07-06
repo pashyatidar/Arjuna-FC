@@ -2,28 +2,32 @@
 #include <cstdint>
 #include <cmath>
 
+/**
+ * @file types.hpp
+ * @brief Shared types and math helpers for the airbrake controller.
+ */
+
 namespace ab {
 
+/** @brief Vertical state (altitude, velocity). */
 struct State {
-  float h_m;     // altitude (m)
-  float v_mps;   // vertical velocity (m/s) (up positive)
+  float h_m;
+  float v_mps;
 };
 
+/** @brief Estimator output fed to the airbrake controller each tick. */
 struct EstimatorInput {
-  // Provide whatever your estimator gives you each tick:
-  // (h, v) is enough for this controller stack.
   float h_m;
   float v_mps;
   float rho_kgm3;
-
-  // Optional (if you have it):
-  float a_mps2;     // vertical accel (m/s^2)
-  float mach;       // if you already compute it
+  float a_mps2;
+  float mach;
 };
 
+/** @brief Controller output before and after actuator lag. */
 struct Command {
-  float u;          // controller output (generic control signal)
-  float brake;      // actuator command [0..1] (0=retracted, 1=full)
+  float u;
+  float brake;
 };
 
 static inline float clampf(float x, float lo, float hi) {
@@ -34,4 +38,4 @@ static inline float signf(float x) {
   return (x > 0.0f) - (x < 0.0f);
 }
 
-} // namespace ab
+}
